@@ -8,7 +8,7 @@
 
 /**
  * Persists the game library to
- * ~/.local/share/io.marlonn.carafe/library.json.
+ * ~/.local/share/carafe/library.json.
  */
 class Storage : public QObject {
     Q_OBJECT

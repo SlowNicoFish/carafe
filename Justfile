@@ -10,8 +10,36 @@ build type="Debug":
 
 # Test
 test type="Debug":
+    just format-check
     just build {{ type }}
     ctest --test-dir build/{{ type }} --output-on-failure
+
+# Format C++ files changed in the working tree or staging area
+format:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    mapfile -t FILES < <(git diff --name-only HEAD -- '*.cpp' '*.h' '*.hpp' '*.c')
+    if [ "${#FILES[@]}" -eq 0 ]; then
+        echo "No changed C++ files to format."
+        exit 0
+    fi
+    clang-format -i "${FILES[@]}"
+    echo "Formatted ${#FILES[@]} C++ file(s)."
+    echo "Review and stage the changes with 'git add'."
+
+# Check C++ formatting before committing
+format-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    mapfile -t FILES < <(git diff --name-only HEAD -- '*.cpp' '*.h' '*.hpp' '*.c')
+    if [ "${#FILES[@]}" -eq 0 ]; then
+        echo "No changed C++ files to format."
+        exit 0
+    fi
+    clang-format --dry-run --Werror "${FILES[@]}"
+    echo "C++ formatting check passed."
 
 # Run
 run type="Debug":
@@ -36,54 +64,66 @@ uninstall type="Debug":
 clean:
     rm -rf build/Debug build/Release
 
-# Bump version: updates CMakeLists.txt, CHANGELOG.md, and metainfo stubs
-# Usage: just bump 0.3.13
-bump version:
+# Bump version: updates CMakeLists.txt, CHANGELOG.md, and metainfo
+# Usage: just bump 0.3.13, or just bump to increment the patch version
+bump version="":
     #!/usr/bin/env bash
     set -euo pipefail
 
-    NEW="{{ version }}"
+    REQUESTED="{{ version }}"
     TODAY=$(date +%Y-%m-%d)
     METAINFO="res/io.marlonn.carafe.metainfo.xml"
+    OLD=$(grep -m1 'project(carafe VERSION' CMakeLists.txt | sed 's/.*VERSION \([0-9.]*\).*/\1/')
 
-    # Validate format
+    if [ -z "${REQUESTED}" ]; then
+        IFS=. read -r MAJOR MINOR PATCH <<< "${OLD}"
+        NEW="${MAJOR}.${MINOR}.$((PATCH + 1))"
+    else
+        NEW="${REQUESTED}"
+    fi
+
     if ! [[ "${NEW}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
         echo "Error: version must be in X.Y.Z format (got '${NEW}')" >&2
         exit 1
     fi
 
-    OLD=$(grep -m1 'project(carafe VERSION' CMakeLists.txt | sed 's/.*VERSION \([0-9.]*\).*/\1/')
-
     if [ "${OLD}" = "${NEW}" ]; then
         echo "Error: new version (${NEW}) is the same as current version" >&2
+        exit 1
+    fi
+    if [ -z "$(git tag --sort=-v:refname | head -n1)" ]; then
+        LAST_TAG=""
+    else
+        LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
+    fi
+    if [ -e "${METAINFO}" ] && grep -q "version=\"${NEW}\"" "${METAINFO}"; then
+        echo "Error: metainfo already contains version ${NEW}" >&2
         exit 1
     fi
 
     echo "Bumping ${OLD} -> ${NEW}"
 
-    # 1. Update CMakeLists.txt
+    CMAKE_BACKUP=$(mktemp)
+    CHANGELOG_BACKUP=$(mktemp)
+    METAINFO_BACKUP=$(mktemp)
+    cp CMakeLists.txt "${CMAKE_BACKUP}"
+    cp CHANGELOG.md "${CHANGELOG_BACKUP}"
+    cp "${METAINFO}" "${METAINFO_BACKUP}"
+    trap 'cp "${CMAKE_BACKUP}" CMakeLists.txt; cp "${CHANGELOG_BACKUP}" CHANGELOG.md; cp "${METAINFO_BACKUP}" "${METAINFO}"; rm -f "${CMAKE_BACKUP}" "${CHANGELOG_BACKUP}" "${METAINFO_BACKUP}"' EXIT
+
     sed -i "s/project(carafe VERSION ${OLD}/project(carafe VERSION ${NEW}/" CMakeLists.txt
     echo "  ✓ CMakeLists.txt"
 
-    # 2. Stub a new versioned section in CHANGELOG.md (keeps [Unreleased] at top)
-    CHANGELOG_STUB="## [${NEW}] - ${TODAY}\n\n### Added\n\n- None\n\n### Changed\n\n- None.\n\n### Fixed\n\n- None.\n\n### Removed\n\n- None.\n"
-    sed -i "s|## \[Unreleased\]|## [Unreleased]\n\n\n${CHANGELOG_STUB}|" CHANGELOG.md
+    python3 scripts/bump.py "${NEW}" "${TODAY}" "${LAST_TAG}"
+    trap - EXIT
+    rm -f "${CMAKE_BACKUP}" "${CHANGELOG_BACKUP}" "${METAINFO_BACKUP}"
     echo "  ✓ CHANGELOG.md"
-
-    # 3. Insert a stub <release> entry at the top of <releases> in metainfo
-    if grep -q "version=\"${NEW}\"" "${METAINFO}"; then
-        echo "  - metainfo already has ${NEW}, skipping"
-    else
-        METAINFO_STUB="  <release version=\"${NEW}\" date=\"${TODAY}\">\n    <description>\n      <p>TODO: fill in release notes</p>\n    </description>\n  </release>"
-        sed -i "s|<releases>|<releases>\n${METAINFO_STUB}|" "${METAINFO}"
-        echo "  ✓ metainfo.xml"
-    fi
+    echo "  ✓ metainfo.xml"
 
     echo ""
-    echo "Done. Next steps:"
-    echo "  1. Fill in CHANGELOG.md under [${NEW}]"
-    echo "  2. commit: git commit -am \"chore: bump version to ${NEW}\""
-    echo "  3. just release"
+    echo "Review the generated files, then run:"
+    echo "  just test"
+    echo "  just release"
 
 # Create a GitHub release from the current version and changelog
 release:
@@ -92,73 +132,65 @@ release:
 
     METAINFO="res/io.marlonn.carafe.metainfo.xml"
 
-    # Read version from CMakeLists.txt
     VERSION=$(grep -m1 'project(carafe VERSION' CMakeLists.txt | sed 's/.*VERSION \([0-9.]*\).*/\1/')
     TAG="v${VERSION}"
-    TODAY=$(date +%Y-%m-%d)
 
     echo "Releasing ${TAG}..."
 
-    # Check tag doesn't already exist
     if git tag --list | grep -qx "${TAG}"; then
         echo "Error: tag ${TAG} already exists" >&2
         exit 1
     fi
-
-    # Extract release notes for this version from CHANGELOG.md
-    NOTES=$(awk "/^## \[${VERSION}\]/{found=1; next} found && /^## \[/{exit} found{print}" CHANGELOG.md)
-
-    if [ -z "$NOTES" ]; then
-        echo "Warning: no changelog entry found for ${VERSION}. Proceeding with empty notes."
+    if git ls-remote --exit-code --tags origin "${TAG}" >/dev/null 2>&1; then
+        echo "Error: remote tag ${TAG} already exists" >&2
+        exit 1
+    fi
+    if ! command -v gh >/dev/null 2>&1; then
+        echo "Error: gh is required to create the GitHub release" >&2
+        exit 1
+    fi
+    if ! gh auth status >/dev/null 2>&1; then
+        echo "Error: gh is not authenticated" >&2
+        exit 1
     fi
 
-    # Guard against uncommitted changes in tracked release files
-    for f in CHANGELOG.md CMakeLists.txt "${METAINFO}"; do
-        if ! git diff --quiet "$f" || ! git diff --cached --quiet "$f"; then
-            echo "Error: uncommitted changes in $f — please commit them first." >&2
+    NOTES=$(python3 scripts/release_notes.py "${VERSION}")
+    if [ -z "${NOTES}" ]; then
+        echo "Error: no changelog entry found for ${VERSION}" >&2
+        exit 1
+    fi
+
+    if ! grep -q "version=\"${VERSION}\"" "${METAINFO}"; then
+        echo "Error: metainfo.xml has no release entry for ${VERSION}; run 'just bump ${VERSION}'" >&2
+        exit 1
+    fi
+    if grep -q "TODO: fill" "${METAINFO}"; then
+        echo "Error: metainfo.xml still contains TODO release notes" >&2
+        exit 1
+    fi
+
+    echo "Running tests..."
+    just configure Release
+    just test Release
+
+    if ! git diff --quiet -- CHANGELOG.md CMakeLists.txt "${METAINFO}" ||
+       ! git diff --cached --quiet -- CHANGELOG.md CMakeLists.txt "${METAINFO}"; then
+        git add CHANGELOG.md CMakeLists.txt "${METAINFO}"
+        git diff --cached --quiet && {
+            echo "Error: release files staged no changes" >&2
             exit 1
-        fi
-    done
+        }
+        git commit \
+            -m "chore: release ${TAG}" \
+            -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+    fi
 
-    # Update the metainfo <release> entry: replace the TODO placeholder description
-    # with real <p> elements built from the changelog notes
-    if grep -q "version=\"${VERSION}\"" "${METAINFO}"; then
-        # Build replacement description content from changelog
-        DESC_LINES=""
-        while IFS= read -r line; do
-            [[ -z "$line" || "$line" =~ ^### ]] && continue
-            line="${line#- }"
-            DESC_LINES+="      <p>${line}</p>\n"
-        done <<< "$NOTES"
+    git push
+    git tag -a "${TAG}" -m "Release ${TAG}"
+    git push origin "${TAG}"
 
-        if [ -n "$DESC_LINES" ]; then
-            # Replace everything between <description> and </description> for this release
-            python3 -c "
-                        import re, sys
-                        xml = open('${METAINFO}').read()
-                        new_desc = '    <description>\n${DESC_LINES}    </description>'
-                        # Replace the description block inside the matching release element
-                        pattern = r'(<release version=\"${VERSION}\"[^>]*>)\s*<description>.*?</description>'
-                        replacement = r'\1\n' + new_desc
-                        xml = re.sub(pattern, replacement, xml, flags=re.DOTALL)
-                        open('${METAINFO}', 'w').write(xml)
-                        "
-                                    git add "${METAINFO}"
-                                    git commit -m "chore: update metainfo for ${TAG}"
-                                    git push
-                                    echo "  ✓ metainfo.xml updated"
-                                fi
-                            else
-                                echo "Warning: no metainfo entry for ${VERSION} — run 'just bump' next time."
-                            fi
-
-                            # Tag and push
-                            git tag -a "${TAG}" -m "Release ${TAG}"
-                            git push origin "${TAG}"
-
-                            # Create GitHub release
-                            gh release create "${TAG}" \
-                                --title "${TAG}" \
-                                --notes "${NOTES}"
+    gh release create "${TAG}" \
+        --title "${TAG}" \
+        --notes "${NOTES}"
 
     echo "Done! https://github.com/marlonn/carafe/releases/tag/${TAG}"

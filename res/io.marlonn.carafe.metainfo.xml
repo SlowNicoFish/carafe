@@ -23,6 +23,16 @@
   </branding>
   <launchable type="desktop-id">io.marlonn.carafe.desktop</launchable>
   <releases>
+  <release version="0.2.2" date="2026-11-28">
+    <description>
+      <p>Store Wine prefixes under ~/Carafe/prefixes/.</p>
+      <p>Store the game library under ~/.local/share/carafe/library.json.</p>
+      <p>Use carafe as the application name for Qt application data paths.</p>
+      <p>Automate version bumps, changelog promotion, AppStream metadata, testing, tagging, and GitHub releases.</p>
+      <p>Add regression coverage for the managed Wine prefix location.</p>
+    </description>
+  </release>
+
   <release version="0.2.1" date="2026-11-28">
     <description>
       <p>One-time SteamGridDB API key entry and regression tests for recovery and shutdown.</p>

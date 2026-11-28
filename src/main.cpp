@@ -13,7 +13,7 @@ int main(int argc, char *argv[]) {
     QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     QCoreApplication::setOrganizationName(QStringLiteral("SlowNicoFish"));
     QCoreApplication::setOrganizationDomain(QStringLiteral("https://github.com/SlowNicoFish"));
-    QCoreApplication::setApplicationName(QStringLiteral(APP_ID));
+    QCoreApplication::setApplicationName(QStringLiteral("carafe"));
     QGuiApplication app(argc, argv);
 
     app.setDesktopFileName(QStringLiteral(APP_ID));

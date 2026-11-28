@@ -62,7 +62,7 @@ static QString slugify(const QString &title) {
 
 QString GameLibrary::suggestPrefix(const QString &title) const {
     const QString slug = slugify(title.trimmed());
-    const QString base = QDir::homePath() + u"/carafe/prefixes/"_s + slug;
+    const QString base = QDir::homePath() + u"/Carafe/prefixes/"_s + slug;
     QString path = base;
     int suffix = 2;
     while (QDir(path).exists())
@@ -173,7 +173,7 @@ void GameLibrary::setError(const QString &error) {
 }
 
 QString GameLibrary::managedPrefixRoot() {
-    return QDir::homePath() + u"/carafe/prefixes"_s;
+    return QDir::homePath() + u"/Carafe/prefixes"_s;
 }
 
 bool GameLibrary::validateManagedPrefix(const QString &path, QString *canonicalPath, QString *error) {

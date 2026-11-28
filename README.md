@@ -66,5 +66,9 @@ ctest --test-dir build --output-on-failure
 
 ## Data
 
-- Library: `~/.local/share/io.marlonn.carafe/library.json`
-- Prefixes: `~/carafe/prefixes/<game-slug>/`
+- Library: `~/.local/share/carafe/library.json`
+- Prefixes: `~/Carafe/prefixes/<game-slug>/`
+
+## Contributing
+
+See [CONTRIBUTION.md](CONTRIBUTION.md) for development and release instructions.

@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-11-28
+
+### Changed
+
+- Store Wine prefixes under `~/Carafe/prefixes/`.
+- Store the game library under `~/.local/share/carafe/library.json`.
+- Use `carafe` as the application name for Qt application data paths.
+- Automate version bumps, changelog promotion, AppStream metadata, testing, tagging, and GitHub releases.
+
+### Fixed
+
+- Add regression coverage for the managed Wine prefix location.
 
 ## [0.2.1] - 2026-11-28
 

@@ -15,6 +15,7 @@ class GameLibraryTest : public QObject {
 
 private Q_SLOTS:
     void init();
+    void usesManagedPrefixRoot();
     void updatesAndPersistsGame();
     void rejectsRemovingGameWithUnmanagedPrefix();
     void rejectsInvalidUpdate();
@@ -36,6 +37,10 @@ void GameLibraryTest::init() {
     const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir(directory).removeRecursively();
     QVERIFY(QDir().mkpath(directory));
+}
+
+void GameLibraryTest::usesManagedPrefixRoot() {
+    QVERIFY(GameLibrary{}.suggestPrefix(u"My Game"_s).startsWith(QDir::homePath() + u"/Carafe/prefixes/my_game"_s));
 }
 
 void GameLibraryTest::updatesAndPersistsGame() {
