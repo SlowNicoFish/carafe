@@ -13,13 +13,17 @@ A KDE Plasma-native game launcher for Windows games via Proton/UMU. Built with Q
 
 ### Dependencies
 
-Dependencies: CMake 4.2+, Clang, `openmp` (LLVM OpenMP runtime, required by Kirigami when building with Clang), Qt 6.6+, KF6 (Kirigami, CoreAddons), KDE `union` (for the Union QtQuick style), `umu-launcher`, KF6 Wallet (optional), `icoutils` (optional).
+Dependencies: 
+CMake 4.2+, Clang, `openmp`, Qt 6.6+, KF6, `umu-launcher`. 
+KF6 Wallet, `icoutils`, and `xdg-desktop-portal-kde` are optional runtime dependencies.
 
 #### Arch Deps
 
 ```bash
-sudo pacman -S --needed openmp cmake extra-cmake-modules union umu-launcher ninja icoutils just vulkan-headers clang xdg-desktop-portal-kde
+sudo pacman -S --needed openmp cmake extra-cmake-modules umu-launcher ninja icoutils just vulkan-headers clang
 ```
+
+For the KDE-integrated file picker, also install `xdg-desktop-portal-kde`.
 
 This project supports a `just` workflow for debug/release configuration, building, and installing.
 
@@ -64,10 +68,14 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-## Data
+## Data and settings
 
+- Application settings: `~/.config/carafe/settings.json`
+- UI preferences: `~/.config/carafe/carafe.conf`
 - Library: `~/.local/share/carafe/library.json`
+- Artwork and icons: `~/.local/share/carafe/icons/`
 - Prefixes: `~/Carafe/prefixes/<game-slug>/`
+- SteamGridDB API keys are stored in KWallet when available. Otherwise, keys can only be used for one-time requests.
 
 ## Contributing
 

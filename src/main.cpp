@@ -10,8 +10,11 @@
 using namespace Qt::Literals::StringLiterals;
 
 int main(int argc, char *argv[]) {
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORMTHEME"))
+        qputenv("QT_QPA_PLATFORMTHEME", "xdgdesktopportal");
+
     QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
-    QCoreApplication::setOrganizationName(QStringLiteral("SlowNicoFish"));
+    QCoreApplication::setOrganizationName(QStringLiteral("carafe"));
     QCoreApplication::setOrganizationDomain(QStringLiteral("https://github.com/SlowNicoFish"));
     QCoreApplication::setApplicationName(QStringLiteral("carafe"));
     QGuiApplication app(argc, argv);
@@ -19,7 +22,7 @@ int main(int argc, char *argv[]) {
     app.setDesktopFileName(QStringLiteral(APP_ID));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral(APP_ID)));
 
-    KAboutData aboutData(QStringLiteral(APP_ID), QStringLiteral("Carafe"), QStringLiteral(APP_VERSION),
+    KAboutData aboutData(QStringLiteral("carafe"), QStringLiteral("Carafe"), QStringLiteral(APP_VERSION),
                          QStringLiteral("A game launcher for Windows games via Proton and UMU."), KAboutLicense::MIT,
                          QStringLiteral("(c) 2026 SlowNicoFish"));
     aboutData.setDesktopFileName(QStringLiteral(APP_ID));

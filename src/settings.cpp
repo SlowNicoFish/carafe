@@ -19,7 +19,7 @@ SettingsStore::SettingsStore(QObject *parent)
     : QObject(parent) {}
 
 QString SettingsStore::settingsPath() {
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/carafe"_s;
     return dir + u"/settings.json"_s;
 }
 

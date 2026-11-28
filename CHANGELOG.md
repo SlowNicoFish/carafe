@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Prefer Qt's XDG Desktop Portal platform theme for integrated file dialogs.
+- Store application settings in `~/.config/carafe/settings.json` and UI preferences in `~/.config/carafe/carafe.conf`.
+
 ## [0.2.2] - 2026-11-28
 
 ### Changed

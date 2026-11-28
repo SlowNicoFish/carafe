@@ -24,7 +24,7 @@ private:
 };
 
 QString SettingsTest::settingsDirectory() const {
-    return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/carafe"_s;
 }
 
 QString SettingsTest::settingsPath() const {

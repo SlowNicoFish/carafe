@@ -1,4 +1,5 @@
 #include "storage.h"
+#include "app_paths.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -6,17 +7,15 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QJsonObject>
 #include <QSaveFile>
 #include <QSet>
-#include <QStandardPaths>
 using namespace Qt::Literals::StringLiterals;
 
 Storage::Storage(QObject *parent)
     : QObject(parent) {}
 
 QString Storage::libraryPath() {
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString dir = AppPaths::dataDirectory();
     return dir + u"/library.json"_s;
 }
 

@@ -29,12 +29,12 @@ private:
 };
 
 QString GameLibraryTest::libraryPath() const {
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/library.json"_s;
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/carafe/library.json"_s;
 }
 
 void GameLibraryTest::init() {
     QStandardPaths::setTestModeEnabled(true);
-    const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString directory = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/carafe"_s;
     QDir(directory).removeRecursively();
     QVERIFY(QDir().mkpath(directory));
 }
@@ -128,7 +128,8 @@ void GameLibraryTest::rejectsIconDirectoryCreationFailure() {
     QVERIFY(executable.open(QIODevice::WriteOnly));
     executable.close();
 
-    const QString iconDirectory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/icons"_s;
+    const QString iconDirectory =
+        QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/carafe/icons"_s;
     QFile obstruction(iconDirectory);
     QVERIFY(obstruction.open(QIODevice::WriteOnly));
     obstruction.close();
@@ -156,7 +157,8 @@ void GameLibraryTest::preservesIconAndCleansStaleFilesOnFailure() {
     qputenv("PATH", (toolDirectory.path() + u":"_s + QString::fromLocal8Bit(previousPath)).toLocal8Bit());
 
     const QUuid gameId = QUuid::createUuid();
-    const QString iconDirectory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/icons"_s;
+    const QString iconDirectory =
+        QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/carafe/icons"_s;
     QVERIFY(QDir().mkpath(iconDirectory));
     const QString finalPath = u"%1/%2.png"_s.arg(iconDirectory, gameId.toString(QUuid::WithoutBraces));
     const QString stalePath = u"%1/%2_tmp_256.png"_s.arg(iconDirectory, gameId.toString(QUuid::WithoutBraces));

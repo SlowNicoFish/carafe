@@ -1,12 +1,12 @@
 #include "gamelibrary.h"
 #include "icoextract.h"
+#include "app_paths.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QPointer>
 #include <QRegularExpression>
-#include <QStandardPaths>
 #include <QtConcurrent>
 using namespace Qt::Literals::StringLiterals;
 
@@ -231,7 +231,7 @@ QString GameLibrary::importImage(const QString &sourcePath, const QString &gameI
         return {};
 
     const QString ext = srcInfo.suffix().toLower();
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/icons"_s;
+    const QString dir = AppPaths::dataDirectory() + u"/icons"_s;
     if (!QDir().mkpath(dir))
         return {};
 

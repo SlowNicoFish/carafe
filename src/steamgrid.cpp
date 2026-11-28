@@ -1,4 +1,5 @@
 #include "steamgrid.h"
+#include "app_paths.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -8,7 +9,6 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QStandardPaths>
 #include <QUrl>
 #include <QUrlQuery>
 #include <memory>
@@ -41,7 +41,7 @@ SteamGrid::SteamGrid(QObject *parent)
     , m_nam(new QNetworkAccessManager(this)) {}
 
 QString SteamGrid::assetDir() {
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/icons"_s;
+    return AppPaths::dataDirectory() + u"/icons"_s;
 }
 
 void SteamGrid::setCommonRequestAttrs(QNetworkRequest &req, const QString &apiKey) {

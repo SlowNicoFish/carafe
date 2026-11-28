@@ -22,7 +22,7 @@ private Q_SLOTS:
 
 void StorageTest::savesAndLoadsLibrary() {
     QStandardPaths::setTestModeEnabled(true);
-    const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString directory = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/carafe"_s;
     QDir(directory).removeRecursively();
 
     Game original = Game::create(u"Saved game"_s, u"/tmp/game.exe"_s, u"/tmp/prefix"_s);
@@ -44,7 +44,7 @@ void StorageTest::savesAndLoadsLibrary() {
 
 void StorageTest::invalidRecordsAreQuarantined() {
     QStandardPaths::setTestModeEnabled(true);
-    const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString directory = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/carafe"_s;
     QDir().mkpath(directory);
     QFile::remove(directory + u"/library.json"_s);
     for (const QString &file : QDir(directory).entryList({u"library.json.invalid*"_s}, QDir::Files))
@@ -77,7 +77,7 @@ void StorageTest::invalidRecordsAreQuarantined() {
 
 void StorageTest::laterInvalidRecordsDoNotReplaceEarlierBackup() {
     QStandardPaths::setTestModeEnabled(true);
-    const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString directory = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/carafe"_s;
     QDir(directory).removeRecursively();
     QVERIFY(QDir().mkpath(directory));
 
@@ -121,7 +121,7 @@ void StorageTest::laterInvalidRecordsDoNotReplaceEarlierBackup() {
 
 void StorageTest::corruptLibraryIsQuarantined() {
     QStandardPaths::setTestModeEnabled(true);
-    const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString directory = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/carafe"_s;
     QDir(directory).removeRecursively();
     QVERIFY(QDir().mkpath(directory));
 

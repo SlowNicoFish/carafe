@@ -1,11 +1,11 @@
 #include "icoextract.h"
+#include "app_paths.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
-#include <QStandardPaths>
-#include <QStringList>
+
 using namespace Qt::Literals::StringLiterals;
 
 namespace IcoExtract {
@@ -13,7 +13,7 @@ namespace IcoExtract {
 namespace {
 
 QString iconDirectory() {
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/icons"_s;
+    return AppPaths::dataDirectory() + u"/icons"_s;
 }
 
 bool runProcess(QProcess &process, const QString &program, const QStringList &arguments) {
