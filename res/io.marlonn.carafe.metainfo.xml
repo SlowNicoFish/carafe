@@ -23,6 +23,21 @@
   </branding>
   <launchable type="desktop-id">io.marlonn.carafe.desktop</launchable>
   <releases>
+  <release version="0.2.1" date="2026-11-28">
+    <description>
+      <p>One-time SteamGridDB API key entry and regression tests for recovery and shutdown.</p>
+      <p>Application About metadata.</p>
+      <p>Store SteamGridDB API keys in KWallet. Retain legacy settings keys until migration succeeds.</p>
+      <p>Use Qt Quick file and folder dialogs for desktop integration, and the KDE desktop style.</p>
+      <p>Open executable selection in the prefix used by a successfully completed installer.</p>
+      <p>Preserve empty quoted launch arguments, safely terminate processes, and limit artwork downloads.</p>
+      <p>Preserve corrupt settings and invalid library records. Import artwork atomically.</p>
+      <p>Preserve existing game icons when extraction fails and clean stale temporary icon files.</p>
+      <p>Refuse to remove a game when its requested prefix deletion is unsafe, and report prefix cleanup failures.</p>
+      <p>Document KF6 and file-picker dependencies, and add a <code>just test</code> recipe for the CTest workflow.</p>
+      <p>Remove the desktop file association for opening Windows executables directly.</p>
+    </description>
+  </release>
   <release version="0.2.0" date="2026-09-18">
     <description>
       <p>Grid cards: hover highlight, single-click select, double-click launch.</p>
@@ -49,7 +64,7 @@
       <p>Invalid SteamGridDB responses are reported as errors.</p>
       <p>Installer launches fail clearly when the selected Proton version is unavailable.</p>
       <p>Settings save failures are no longer ignored.</p>
-      <p>A corrupt library.json is quarantined as library.json.corrupt-<timestamp> instead of being overwritten.</p>
+      <p>A corrupt library.json is quarantined as library.json.corrupt-&lt;timestamp&gt; instead of being overwritten.</p>
       <p>Launching an already-running game gives feedback</p>
     </description>
   </release>

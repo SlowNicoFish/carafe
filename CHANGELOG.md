@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+
+## [0.2.1] - 2026-11-28
+
 ### Added
 
 - One-time SteamGridDB API key entry and regression tests for recovery and shutdown.
