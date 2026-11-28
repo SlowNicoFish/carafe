@@ -34,7 +34,7 @@
       <p>Preserve corrupt settings and invalid library records. Import artwork atomically.</p>
       <p>Preserve existing game icons when extraction fails and clean stale temporary icon files.</p>
       <p>Refuse to remove a game when its requested prefix deletion is unsafe, and report prefix cleanup failures.</p>
-      <p>Document KF6 and file-picker dependencies, and add a <code>just test</code> recipe for the CTest workflow.</p>
+      <p>Document KF6 and file-picker dependencies, and add a `just test` recipe for the CTest workflow.</p>
       <p>Remove the desktop file association for opening Windows executables directly.</p>
     </description>
   </release>
