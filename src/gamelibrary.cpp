@@ -145,7 +145,8 @@ bool GameLibrary::removeGame(const QUuid &id, bool removePrefix) {
         QString canonicalPath;
         QString error;
         if (!validateManagedPrefix(game.prefixPath, &canonicalPath, &error)) {
-            canRemovePrefix = false;
+            setError(error);
+            return false;
         }
     }
 
@@ -162,7 +163,6 @@ bool GameLibrary::removeGame(const QUuid &id, bool removePrefix) {
         QString error;
         if (!removeManagedPrefix(game.prefixPath, &error)) {
             setError(u"Game removed, but the prefix could not be deleted: %1"_s.arg(error));
-            return false;
         }
     }
     return true;
@@ -246,10 +246,13 @@ QString GameLibrary::importImage(const QString &sourcePath, const QString &gameI
     QSaveFile destination(dest);
     if (!destination.open(QIODevice::WriteOnly))
         return {};
-    while (!source.atEnd()) {
+    for (;;) {
         const QByteArray chunk = source.read(64 * 1024);
-        if (chunk.isEmpty() && source.error() != QFileDevice::NoError)
-            return {};
+        if (chunk.isEmpty()) {
+            if (source.error() != QFileDevice::NoError)
+                return {};
+            break;
+        }
         if (destination.write(chunk) != chunk.size())
             return {};
     }

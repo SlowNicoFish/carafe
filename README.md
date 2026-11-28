@@ -18,7 +18,7 @@ Dependencies: CMake 4.2+, Clang, `openmp` (LLVM OpenMP runtime, required by Kiri
 #### Arch Deps
 
 ```bash
-sudo pacman -S --needed openmp cmake extra-cmake-modules union umu-launcher ninja icoutils just vulkan-headers clang
+sudo pacman -S --needed openmp cmake extra-cmake-modules union umu-launcher ninja icoutils just vulkan-headers clang xdg-desktop-portal-kde
 ```
 
 This project supports a `just` workflow for debug/release configuration, building, and installing.

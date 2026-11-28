@@ -11,7 +11,10 @@ Kirigami.Dialog {
     width: Kirigami.Units.gridUnit * 35
 
     property var protonBuilds: []
+    property var filePicker
     property bool prefixManuallyEdited: false
+    property string _installerPrefixPath: ""
+    property string _installedPrefixPath: ""
     property bool _fetchingArtwork: false
     property string _pendingFetchTitle: ""
     property bool _gridArtworkDone: false
@@ -27,6 +30,8 @@ Kirigami.Dialog {
         exeField.text = "";
         prefixField.text = "";
         prefixManuallyEdited = false;
+        _installerPrefixPath = "";
+        _installedPrefixPath = "";
         _fetchingArtwork = false;
         _pendingFetchTitle = "";
         _previewGridPath = "";
@@ -97,12 +102,13 @@ Kirigami.Dialog {
                     text: "Browse…"
                     icon.name: "image-x-generic"
                     onClicked: {
-                        const path = Backend.chooseFile("Select grid image", ["Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)", "All Files (*)"]);
-                        if (path.length === 0)
-                            return;
-                        const imported = Backend.importImage(path, "", "grid");
-                        if (imported.length > 0)
-                            dialog._previewGridPath = imported;
+                        filePicker.chooseFile("Select grid image", ["Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)", "All Files (*)"], "", path => {
+                            if (path.length === 0)
+                                return;
+                            const imported = Backend.importImage(path, "", "grid");
+                            if (imported.length > 0)
+                                dialog._previewGridPath = imported;
+                        });
                     }
                 }
             }
@@ -123,12 +129,13 @@ Kirigami.Dialog {
                     text: "Browse…"
                     icon.name: "image-x-generic"
                     onClicked: {
-                        const path = Backend.chooseFile("Select icon image", ["Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)", "All Files (*)"]);
-                        if (path.length === 0)
-                            return;
-                        const imported = Backend.importImage(path, "", "icon");
-                        if (imported.length > 0)
-                            dialog._previewIconPath = imported;
+                        filePicker.chooseFile("Select icon image", ["Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)", "All Files (*)"], "", path => {
+                            if (path.length === 0)
+                                return;
+                            const imported = Backend.importImage(path, "", "icon");
+                            if (imported.length > 0)
+                                dialog._previewIconPath = imported;
+                        });
                     }
                 }
             }
@@ -146,9 +153,11 @@ Kirigami.Dialog {
                 QQC2.Button {
                     text: "Browse…"
                     onClicked: {
-                        const path = Backend.chooseFile("Select game executable", ["Executables (*.exe)", "All Files (*)"], prefixField.text);
-                        if (path.length > 0)
-                            exeField.text = path;
+                        const initialDirectory = dialog._installedPrefixPath.length > 0 ? dialog._installedPrefixPath : prefixField.text.trim();
+                        filePicker.chooseFile("Select game executable", ["Executables (*.exe)", "All Files (*)"], initialDirectory, path => {
+                            if (path.length > 0)
+                                exeField.text = path;
+                        });
                     }
                 }
             }
@@ -166,11 +175,12 @@ Kirigami.Dialog {
                 QQC2.Button {
                     text: "Browse…"
                     onClicked: {
-                        const path = Backend.chooseDirectory("Select Wine prefix directory", prefixField.text);
-                        if (path.length > 0) {
-                            prefixField.text = path;
-                            dialog.prefixManuallyEdited = true;
-                        }
+                        filePicker.chooseDirectory("Select Wine prefix directory", prefixField.text, path => {
+                            if (path.length > 0) {
+                                prefixField.text = path;
+                                dialog.prefixManuallyEdited = true;
+                            }
+                        });
                     }
                 }
             }
@@ -185,13 +195,16 @@ Kirigami.Dialog {
                     icon.name: "media-playback-start"
                     enabled: titleField.text.trim().length > 0 && protonCombo.currentIndex >= 0
                     onClicked: {
-                        const path = Backend.chooseFile("Select game installer", ["Installers (*.exe *.msi)", "All Files (*)"]);
-                        if (path.length === 0)
-                            return;
-                        installStatus.text = "Running installer…";
-                        installStatus.color = Kirigami.Theme.textColor;
-                        installBtn.enabled = false;
-                        Backend.runInstaller(path, prefixField.text, protonCombo.currentIndex >= 0 ? protonCombo.currentText : "");
+                        filePicker.chooseFile("Select game installer", ["Installers (*.exe *.msi)", "All Files (*)"], "", path => {
+                            if (path.length === 0)
+                                return;
+                            installStatus.text = "Running installer…";
+                            installStatus.color = Kirigami.Theme.textColor;
+                            installBtn.enabled = false;
+                            dialog._installerPrefixPath = prefixField.text.trim();
+                            dialog._installedPrefixPath = "";
+                            Backend.runInstaller(path, prefixField.text, protonCombo.currentIndex >= 0 ? protonCombo.currentText : "");
+                        });
                     }
                 }
 
@@ -294,6 +307,7 @@ Kirigami.Dialog {
             installBtn.enabled = titleField.text.trim().length > 0 && protonCombo.currentIndex >= 0;
             installStatus.text = message;
             installStatus.color = success ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.negativeTextColor;
+            dialog._installedPrefixPath = success ? dialog._installerPrefixPath : "";
         }
     }
 }

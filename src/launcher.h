@@ -15,13 +15,6 @@
 #include <QUrl>
 #include <QtQml/qqmlregistration.h>
 
-/**
- * QML-facing facade ("Backend") that wires together the game library, Proton
- * discovery, process launching, settings, and SteamGrid artwork fetching.
- *
- * Individual concerns live in GameLibrary, ProtonManager, and LaunchManager;
- * this class coordinates them and adapts results into the signals QML consumes.
- */
 class Launcher : public QObject {
     Q_OBJECT
     QML_NAMED_ELEMENT(Backend)
@@ -62,11 +55,8 @@ public:
 
     Q_INVOKABLE static QString urlToLocalFile(const QUrl &url);
     Q_INVOKABLE static QUrl localFileToUrl(const QString &path);
-    Q_INVOKABLE QString chooseFile(const QString &title, const QStringList &nameFilters,
-                                   const QString &initialDirectory = {}) const;
-    Q_INVOKABLE QString chooseDirectory(const QString &title, const QString &initialDirectory = {}) const;
+    Q_INVOKABLE bool directoryExists(const QString &path) const;
     Q_INVOKABLE void loadLibrary();
-    Q_INVOKABLE bool saveLibrary() const;
     Q_INVOKABLE void reloadProtonBuilds();
     Q_INVOKABLE QString suggestPrefix(const QString &title) const;
     Q_INVOKABLE bool addGame(const QString &title, const QString &exePath, const QString &prefixPath,
@@ -77,8 +67,6 @@ public:
     Q_INVOKABLE QVariantMap gameById(const QString &gameId);
     Q_INVOKABLE bool launchGame(const QString &gameId);
     Q_INVOKABLE bool stopGame(const QString &gameId);
-    Q_INVOKABLE void fetchGrid(const QString &gameId, const QString &apiKey);
-    Q_INVOKABLE void fetchIcon(const QString &gameId, const QString &apiKey);
     Q_INVOKABLE void fetchGameArtwork(const QString &gameId, const QString &oneTimeApiKey);
     Q_INVOKABLE void fetchGridArtwork(const QString &gameName, const QString &oneTimeApiKey);
     Q_INVOKABLE void fetchIconArtwork(const QString &gameName, const QString &oneTimeApiKey);
@@ -109,7 +97,6 @@ private:
     void setSettings(const AppSettings &settings);
     void connectSteamGrid();
     QString apiKeyForRequest(const QString &oneTimeApiKey) const;
-    void fetchArtwork(const QString &gameId, const QString &oneTimeApiKey, bool icon);
     Game gameForId(const QString &gameId, QUuid *uuid) const;
 
     GameLibrary m_games;

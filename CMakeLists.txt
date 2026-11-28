@@ -27,12 +27,11 @@ include(KDEGitCommitHooks)
 
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS
     Core
-    Test
     Gui
-    Widgets
     Qml
     Quick
     QuickControls2
+    QuickDialogs2
     Network
     Concurrent
 )
@@ -54,7 +53,11 @@ find_package(KF6 ${KF_MIN_VERSION} QUIET COMPONENTS Wallet)
 ecm_find_qmlmodule(org.kde.kirigami REQUIRED)
 
 add_subdirectory(src)
-add_subdirectory(tests)
+include(CTest)
+if(BUILD_TESTING)
+    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Test)
+    add_subdirectory(tests)
+endif()
 
 install(FILES res/io.marlonn.carafe.desktop      DESTINATION ${KDE_INSTALL_APPDIR})
 install(FILES res/io.marlonn.carafe.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})

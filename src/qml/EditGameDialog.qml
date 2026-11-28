@@ -11,6 +11,7 @@ Kirigami.Dialog {
 
     property string gameId: ""
     property var protonBuilds: []
+    property var filePicker
     property bool _fetchingArtwork: false
     property string _pendingFetchTitle: ""
     property bool _gridArtworkDone: false
@@ -70,9 +71,10 @@ Kirigami.Dialog {
                 QQC2.Button {
                     text: "Browse…"
                     onClicked: {
-                        const path = Backend.chooseFile("Select game executable", ["Executables (*.exe)", "All Files (*)"], prefixField.text);
-                        if (path.length > 0)
-                            exeField.text = path;
+                        filePicker.chooseFile("Select game executable", ["Executables (*.exe)", "All Files (*)"], prefixField.text, path => {
+                            if (path.length > 0)
+                                exeField.text = path;
+                        });
                     }
                 }
             }
@@ -88,9 +90,10 @@ Kirigami.Dialog {
                 QQC2.Button {
                     text: "Browse…"
                     onClicked: {
-                        const path = Backend.chooseDirectory("Select Wine prefix directory", prefixField.text);
-                        if (path.length > 0)
-                            prefixField.text = path;
+                        filePicker.chooseDirectory("Select Wine prefix directory", prefixField.text, path => {
+                            if (path.length > 0)
+                                prefixField.text = path;
+                        });
                     }
                 }
             }
@@ -136,12 +139,13 @@ Kirigami.Dialog {
                     text: "Browse…"
                     icon.name: "image-x-generic"
                     onClicked: {
-                        const path = Backend.chooseFile("Select grid image", ["Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)", "All Files (*)"]);
-                        if (path.length === 0)
-                            return;
-                        const imported = Backend.importImage(path, dialog.gameId, "grid");
-                        if (imported.length > 0)
-                            dialog._gridPath = imported;
+                        filePicker.chooseFile("Select grid image", ["Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)", "All Files (*)"], "", path => {
+                            if (path.length === 0)
+                                return;
+                            const imported = Backend.importImage(path, dialog.gameId, "grid");
+                            if (imported.length > 0)
+                                dialog._gridPath = imported;
+                        });
                     }
                 }
             }
@@ -162,12 +166,13 @@ Kirigami.Dialog {
                     text: "Browse…"
                     icon.name: "image-x-generic"
                     onClicked: {
-                        const path = Backend.chooseFile("Select icon image", ["Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)", "All Files (*)"]);
-                        if (path.length === 0)
-                            return;
-                        const imported = Backend.importImage(path, dialog.gameId, "icon");
-                        if (imported.length > 0)
-                            dialog._iconPath = imported;
+                        filePicker.chooseFile("Select icon image", ["Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)", "All Files (*)"], "", path => {
+                            if (path.length === 0)
+                                return;
+                            const imported = Backend.importImage(path, dialog.gameId, "icon");
+                            if (imported.length > 0)
+                                dialog._iconPath = imported;
+                        });
                     }
                 }
             }

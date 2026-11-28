@@ -4,17 +4,42 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.kirigami.dialogs as KirigamiDialogs
+import org.kde.carafe 1.0
 
 Kirigami.ApplicationWindow {
     id: window
     visible: true
     width: 1200
     height: 820
-    minimumWidth: 640
+    minimumWidth: 360
     minimumHeight: 480
     title: "Carafe"
 
     Component.onCompleted: Backend.loadLibrary()
+
+    globalDrawer: Kirigami.GlobalDrawer {
+        isMenu: true
+        title: "Carafe"
+        titleIcon: "io.marlonn.carafe"
+        actions: [
+            Kirigami.Action {
+                text: "Settings"
+                icon.name: "settings-configure"
+                onTriggered: settingsDialog.open()
+            },
+            Kirigami.Action {
+                text: "About"
+                icon.name: "help-about"
+                onTriggered: pageStack.layers.push(aboutPage)
+            },
+            Kirigami.Action {
+                text: "Quit"
+                icon.name: "application-exit"
+                shortcut: StandardKey.Quit
+                onTriggered: Qt.quit()
+            }
+        ]
+    }
 
     Settings {
         id: uiSettings
@@ -27,6 +52,25 @@ Kirigami.ApplicationWindow {
     function fetchArtwork(gameId) {
         pendingArtworkGameId = gameId;
         steamGridKeyDialog.openForRequest();
+    }
+
+    function runExeInPrefix(gameId) {
+        const info = Backend.gameById(gameId);
+        const initialDir = info && info.prefixPath ? info.prefixPath : "";
+        nativeFilePicker.chooseFile("Select executable to run in prefix",
+                                    ["Executables (*.exe *.msi)", "All Files (*)"],
+                                    initialDir,
+                                    path => {
+                                        if (path.length > 0)
+                                            Backend.runExeInPrefix(gameId, path);
+                                    });
+    }
+
+    Component {
+        id: aboutPage
+        Kirigami.AboutPage {
+            aboutData: About
+        }
     }
 
     pageStack.initialPage: Kirigami.Page {
@@ -43,11 +87,6 @@ Kirigami.ApplicationWindow {
                 icon.name: uiSettings.viewMode === "grid" ? "view-list-details" : "view-grid"
                 text: uiSettings.viewMode === "grid" ? "List View" : "Grid View"
                 onTriggered: uiSettings.viewMode = uiSettings.viewMode === "grid" ? "list" : "grid"
-            },
-            Kirigami.Action {
-                icon.name: "settings-configure"
-                text: "Settings"
-                onTriggered: settingsDialog.open()
             }
         ]
 
@@ -73,13 +112,7 @@ Kirigami.ApplicationWindow {
                 onLaunchRequested: gameId => Backend.launchGame(gameId)
                 onStopRequested: gameId => Backend.stopGame(gameId)
                 onFetchArtworkRequested: gameId => window.fetchArtwork(gameId)
-                onRunExeInPrefixRequested: gameId => {
-                    const info = Backend.gameById(gameId);
-                    const initialDir = info && info.prefixPath ? info.prefixPath : "";
-                    const path = Backend.chooseFile("Select executable to run in prefix", ["Executables (*.exe *.msi)", "All Files (*)"], initialDir);
-                    if (path.length > 0)
-                        Backend.runExeInPrefix(gameId, path);
-                }
+                onRunExeInPrefixRequested: gameId => window.runExeInPrefix(gameId)
             }
         }
 
@@ -94,24 +127,24 @@ Kirigami.ApplicationWindow {
                 onLaunchRequested: gameId => Backend.launchGame(gameId)
                 onStopRequested: gameId => Backend.stopGame(gameId)
                 onFetchArtworkRequested: gameId => window.fetchArtwork(gameId)
-                onRunExeInPrefixRequested: gameId => {
-                    const info = Backend.gameById(gameId);
-                    const initialDir = info && info.prefixPath ? info.prefixPath : "";
-                    const path = Backend.chooseFile("Select executable to run in prefix", ["Executables (*.exe *.msi)", "All Files (*)"], initialDir);
-                    if (path.length > 0)
-                        Backend.runExeInPrefix(gameId, path);
-                }
+                onRunExeInPrefixRequested: gameId => window.runExeInPrefix(gameId)
             }
         }
     }
 
+    FilePicker {
+        id: nativeFilePicker
+    }
+
     AddGameDialog {
         id: addGameDialog
+        filePicker: nativeFilePicker
         protonBuilds: Backend.protonBuilds
     }
 
     EditGameDialog {
         id: editGameDialog
+        filePicker: nativeFilePicker
         protonBuilds: Backend.protonBuilds
     }
 
@@ -147,7 +180,7 @@ Kirigami.ApplicationWindow {
             QQC2.Label {
                 text: {
                     const info = Backend.gameById(removeGameDialog.gameId);
-                    return info && info.prefixPath ? "Also delete the Wine prefix folder:\n" + info.prefixPath : "";
+                    return info && info.prefixPath ? `Also delete the Wine prefix folder:\n${info.prefixPath}` : "";
                 }
                 wrapMode: Text.WordWrap
                 color: Kirigami.Theme.disabledTextColor

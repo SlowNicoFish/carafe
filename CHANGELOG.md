@@ -9,19 +9,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 
 - One-time SteamGridDB API key entry and regression tests for recovery and shutdown.
+- Application About metadata.
 
 ### Changed
 
-- Store saved API keys only in KWallet and use the KDE desktop style.
+- Store SteamGridDB API keys in KWallet. Retain legacy settings keys until migration succeeds.
+- Use Qt Quick file and folder dialogs for desktop integration, and the KDE desktop style.
+- Open executable selection in the prefix used by a successfully completed installer.
 
 ### Fixed
 
 - Preserve empty quoted launch arguments, safely terminate processes, and limit artwork downloads.
-- Keep corrupt settings and distinct invalid-library records recoverable. Import images atomically.
+- Preserve corrupt settings and invalid library records. Import artwork atomically.
+- Preserve existing game icons when extraction fails and clean stale temporary icon files.
+- Refuse to remove a game when its requested prefix deletion is unsafe, and report prefix cleanup failures.
 
 ### Documentation
 
-- Add a `just test` recipe and document the CTest workflow.
+- Document KF6 and file-picker dependencies, and add a `just test` recipe for the CTest workflow.
+
+### Removed
+
+- Remove the desktop file association for opening Windows executables directly.
 
 ## [0.2.0] - 2026-09-18
 
@@ -78,7 +87,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- File picker now uses xdg-file-picker, should look nicer
+- File picker now uses Qt Quick file and folder dialogs for desktop integration.
 
 ### Fixed
 

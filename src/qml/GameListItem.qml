@@ -90,6 +90,7 @@ Item {
                 id: menuButton
                 visible: !listItemRoot.isRunning
                 icon.name: "open-menu-symbolic"
+                Accessible.name: "More actions"
                 QQC2.ToolTip.text: "More actions"
                 QQC2.ToolTip.visible: hovered
                 onClicked: actions.popup(menuButton, 0, menuButton.height)
@@ -98,6 +99,7 @@ Item {
             QQC2.ToolButton {
                 visible: listItemRoot.isRunning
                 icon.name: "media-playback-stop"
+                Accessible.name: "Stop"
                 QQC2.ToolTip.text: "Stop"
                 QQC2.ToolTip.visible: hovered
                 onClicked: listItemRoot.stopRequested()

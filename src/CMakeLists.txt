@@ -39,10 +39,10 @@ target_compile_definitions(carafe PRIVATE
 target_link_libraries(carafe PRIVATE
     Qt6::Core
     Qt6::Gui
-    Qt6::Widgets
     Qt6::Qml
     Qt6::Quick
     Qt6::QuickControls2
+    Qt6::QuickDialogs2
     Qt6::Network
     Qt6::Concurrent
     KF6::CoreAddons
@@ -71,6 +71,7 @@ qt_add_qml_module(carafe
         qml/SteamGridKeyDialog.qml
         qml/ContextMenu.qml
         qml/GameActions.qml
+        qml/FilePicker.qml
     NO_RESOURCE_TARGET_PATH
 )
 

@@ -2,7 +2,6 @@
 #include "shellargs.h"
 
 #include <QDir>
-#include <QFileDialog>
 #include <QUrl>
 using namespace Qt::Literals::StringLiterals;
 
@@ -14,30 +13,8 @@ QUrl Launcher::localFileToUrl(const QString &path) {
     return QUrl::fromLocalFile(path);
 }
 
-QString Launcher::chooseFile(const QString &title, const QStringList &nameFilters,
-                             const QString &initialDirectory) const {
-    QFileDialog dialog;
-    dialog.setWindowTitle(title);
-    dialog.setAcceptMode(QFileDialog::AcceptOpen);
-    dialog.setFileMode(QFileDialog::ExistingFile);
-    dialog.setNameFilters(nameFilters);
-    if (!initialDirectory.isEmpty() && QDir(initialDirectory).exists())
-        dialog.setDirectory(initialDirectory);
-    if (dialog.exec() != QDialog::Accepted)
-        return {};
-    return dialog.selectedFiles().value(0);
-}
-
-QString Launcher::chooseDirectory(const QString &title, const QString &initialDirectory) const {
-    QFileDialog dialog;
-    dialog.setWindowTitle(title);
-    dialog.setFileMode(QFileDialog::Directory);
-    dialog.setOption(QFileDialog::ShowDirsOnly);
-    if (!initialDirectory.isEmpty() && QDir(initialDirectory).exists())
-        dialog.setDirectory(initialDirectory);
-    if (dialog.exec() != QDialog::Accepted)
-        return {};
-    return dialog.selectedFiles().value(0);
+bool Launcher::directoryExists(const QString &path) const {
+    return QDir(path).exists();
 }
 
 Launcher::Launcher(QObject *parent)
@@ -54,9 +31,6 @@ Launcher::Launcher(QObject *parent)
 Launcher::~Launcher() = default;
 
 void Launcher::connectSteamGrid() {
-    // An artwork fetch either belongs to an in-progress dialog preview (matched
-    // by a random id in m_previewRequests) or targets an existing game.
-
     auto onAssetFetched = [this](const QUuid &gameId, const QString &path, bool isIcon) {
         if (auto it = m_previewRequests.find(gameId); it != m_previewRequests.end()) {
             const QString name = it.value();
@@ -121,7 +95,6 @@ QString Launcher::defaultWrapperCommand() const {
 }
 
 void Launcher::setSettings(const AppSettings &settings) {
-    // Assignments emit the matching NOTIFY signals only on actual changes.
     m_defaultProton = settings.defaultProton;
     m_defaultLaunchArgs = settings.defaultLaunchArgs;
     m_defaultWrapperCommand = settings.defaultWrapperCommand;
@@ -129,10 +102,6 @@ void Launcher::setSettings(const AppSettings &settings) {
 
 void Launcher::loadLibrary() {
     m_games.load(defaultProton(), [this](const QString &version) { return m_proton.resolvePath(version); });
-}
-
-bool Launcher::saveLibrary() const {
-    return m_games.save();
 }
 
 void Launcher::reloadProtonBuilds() {
@@ -171,10 +140,6 @@ bool Launcher::addGame(const QString &title, const QString &exePath, const QStri
     return saved;
 }
 
-// QML-facing: accepts a map with only the fields that should change.
-// Recognized keys: title, exePath, launchArgs, wrapperCommand, prefixPath,
-// umuId, iconPath, gridPath, steamgridIconPath. Each falls back to the existing
-// game value if absent/empty; protonVersion is kept if omitted or empty.
 bool Launcher::updateGame(const QString &gameId, const QVariantMap &fields) {
     const QUuid uuid(gameId);
     if (uuid.isNull()) {
@@ -191,8 +156,6 @@ bool Launcher::updateGame(const QString &gameId, const QVariantMap &fields) {
     const QString newExePath = fields.value(u"exePath"_s, game.exePath).toString();
     const QString newProtonVersion = fields.value(u"protonVersion"_s, game.protonVersion).toString();
 
-    // An empty proton string means "keep the current selection" so clearing the
-    // combo in the edit dialog cannot silently wipe the stored version.
     game.protonVersion = newProtonVersion.isEmpty() ? game.protonVersion : newProtonVersion;
 
     game.title = fields.value(u"title"_s, game.title).toString();
@@ -219,7 +182,7 @@ bool Launcher::removeGame(const QString &gameId, bool removePrefix) {
 
     m_launch.stop(uuid);
     const bool removed = m_games.removeGame(uuid, removePrefix);
-    if (!removed)
+    if (!m_games.lastError().isEmpty())
         Q_EMIT toastMessage(m_games.lastError());
     return removed;
 }
@@ -309,27 +272,6 @@ bool Launcher::hasSavedApiKey() const {
     return SettingsStore::hasApiKey();
 }
 
-void Launcher::fetchArtwork(const QString &gameId, const QString &oneTimeApiKey, bool icon) {
-    const QString apiKey = apiKeyForRequest(oneTimeApiKey);
-    if (apiKey.isEmpty()) {
-        Q_EMIT toastMessage(u"No API key was provided and no key is available in KWallet."_s);
-        return;
-    }
-
-    QUuid uuid;
-    const Game game = gameForId(gameId, &uuid);
-    if (game.isValid())
-        icon ? m_steamGrid.fetchIcon(game.title, uuid, apiKey) : m_steamGrid.fetchGrid(game.title, uuid, apiKey);
-}
-
-void Launcher::fetchGrid(const QString &gameId, const QString &apiKey) {
-    fetchArtwork(gameId, apiKey, false);
-}
-
-void Launcher::fetchIcon(const QString &gameId, const QString &apiKey) {
-    fetchArtwork(gameId, apiKey, true);
-}
-
 void Launcher::fetchGameArtwork(const QString &gameId, const QString &oneTimeApiKey) {
     const QString apiKey = apiKeyForRequest(oneTimeApiKey);
     if (apiKey.isEmpty()) {
@@ -373,7 +315,6 @@ void Launcher::runInstaller(const QString &installerPath, const QString &prefixP
         return;
     }
 
-    // Ensure the prefix directory exists before launching.
     const QString resolvedPrefix = prefixPath.trimmed();
     if (resolvedPrefix.isEmpty()) {
         Q_EMIT installerFinished(false, u"A Wine prefix path is required to run the installer."_s);

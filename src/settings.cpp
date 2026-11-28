@@ -122,17 +122,16 @@ AppSettings SettingsStore::loadBasic() {
     const bool hasLegacyKey = obj.contains(u"steamgridApiKey"_s);
     QString legacyKey = obj.take(u"steamgridApiKey"_s).toString();
     if (hasLegacyKey) {
-        if (!writeSettingsFile(obj)) {
-            qWarning() << "Could not remove the legacy SteamGridDB key from settings; removing the old file.";
-            QFile::remove(settingsPath());
-        }
 #ifdef HAVE_KWALLET
-        if (!legacyKey.isEmpty() && !saveApiKeyToWallet(legacyKey))
-            qWarning() << "Could not migrate the legacy SteamGridDB key to KWallet.";
+        const bool keyMigrated = legacyKey.isEmpty() || saveApiKeyToWallet(legacyKey);
 #else
-        if (!legacyKey.isEmpty())
-            qWarning() << "Discarding a legacy SteamGridDB key because KWallet support is unavailable.";
+        const bool keyMigrated = legacyKey.isEmpty();
 #endif
+        if (!keyMigrated) {
+            qWarning() << "Could not migrate the legacy SteamGridDB key; the original settings file was preserved.";
+        } else if (!writeSettingsFile(obj)) {
+            qWarning() << "Could not remove the migrated SteamGridDB key from the settings file.";
+        }
         legacyKey.fill(QChar{});
     }
 

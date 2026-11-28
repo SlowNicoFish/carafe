@@ -15,7 +15,7 @@ private Q_SLOTS:
     void init();
     void malformedSettingsAreQuarantined();
     void nonObjectSettingsAreQuarantined();
-    void legacyApiKeyIsRemovedFromSettingsJson();
+    void legacyApiKeyIsRetainedWhenKWalletIsUnavailable();
 
 private:
     QString settingsDirectory() const;
@@ -82,7 +82,7 @@ void SettingsTest::nonObjectSettingsAreQuarantined() {
     QCOMPARE(backup.readAll(), original);
 }
 
-void SettingsTest::legacyApiKeyIsRemovedFromSettingsJson() {
+void SettingsTest::legacyApiKeyIsRetainedWhenKWalletIsUnavailable() {
     QStandardPaths::setTestModeEnabled(true);
     QDir(settingsDirectory()).removeRecursively();
     QVERIFY(QDir().mkpath(settingsDirectory()));
@@ -103,7 +103,7 @@ void SettingsTest::legacyApiKeyIsRemovedFromSettingsJson() {
     QFile reloaded(settingsPath());
     QVERIFY(reloaded.open(QIODevice::ReadOnly));
     const QJsonObject savedObj = QJsonDocument::fromJson(reloaded.readAll()).object();
-    QVERIFY(!savedObj.contains(u"steamgridApiKey"_s));
+    QCOMPARE(savedObj.value(u"steamgridApiKey"_s).toString(), u"legacy-secret-key"_s);
     QCOMPARE(savedObj.value(u"defaultProton"_s).toString(), u"GE-Proton"_s);
 }
 

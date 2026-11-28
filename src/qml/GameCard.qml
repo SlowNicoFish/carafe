@@ -54,7 +54,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Kirigami.Units.largeSpacing * 0.9
+        radius: Kirigami.Units.cornerRadius
         color: interactionArea.containsMouse
             ? Kirigami.Theme.alternateBackgroundColor
             : Kirigami.Theme.backgroundColor
@@ -114,6 +114,7 @@ Item {
                     visible: !cardRoot.isRunning
                     icon.name: "document-edit"
                     display: QQC2.AbstractButton.IconOnly
+                    Accessible.name: "Edit"
                     QQC2.ToolTip.text: "Edit"
                     QQC2.ToolTip.visible: hovered
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
@@ -123,6 +124,7 @@ Item {
                     visible: !cardRoot.isRunning
                     icon.name: "edit-delete"
                     display: QQC2.AbstractButton.IconOnly
+                    Accessible.name: "Remove"
                     QQC2.ToolTip.text: "Remove"
                     QQC2.ToolTip.visible: hovered
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
@@ -132,6 +134,7 @@ Item {
                     visible: cardRoot.isRunning
                     icon.name: "media-playback-stop"
                     display: QQC2.AbstractButton.IconOnly
+                    Accessible.name: "Stop"
                     QQC2.ToolTip.text: "Stop"
                     QQC2.ToolTip.visible: hovered
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay

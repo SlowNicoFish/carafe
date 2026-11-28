@@ -36,25 +36,20 @@ public:
 
     explicit GameModel(QObject *parent = nullptr);
 
-    // ── QAbstractListModel ────────────────────────────────────────────────
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    // ── Mutation helpers called from Launcher ─────────────────────────────
     void setGames(const QList<Game> &games);
     void addGame(const Game &game);
     void updateGame(const Game &game);
     void removeGame(const QUuid &id);
 
-    // ── Running-state tracking ────────────────────────────────────────────
     void setRunning(const QUuid &id, bool running);
 
-    // ── Accessors ─────────────────────────────────────────────────────────
     QList<Game> games() const { return m_games; }
     Game gameById(const QUuid &id) const;
 
-    // ── QML-invokable helpers ─────────────────────────────────────────────
     Q_INVOKABLE QVariantMap getById(const QString &id) const;
 
 Q_SIGNALS:

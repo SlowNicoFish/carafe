@@ -20,8 +20,8 @@ struct AppSettings {
  * Non-sensitive fields are persisted in a JSON file under the platform's
  * application configuration directory.
  *
- * The SteamGridDB API key is stored only in KWallet. It is never written to
- * the JSON settings file.
+ * Newly saved SteamGridDB API keys are stored only in KWallet. A legacy key
+ * remains in the old settings file until it can be migrated successfully.
  */
 class SettingsStore : public QObject {
     Q_OBJECT

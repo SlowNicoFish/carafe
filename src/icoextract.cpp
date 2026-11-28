@@ -43,8 +43,13 @@ QString extractIcon(const QUuid &gameId, const QString &exePath) {
 
     const QString gameIdStr = gameId.toString(QUuid::WithoutBraces);
     const QString finalPngPath = dirPath + u"/%1.png"_s.arg(gameIdStr);
-
-    QFile::remove(finalPngPath);
+    const QString tmpIcoPath = dirPath + u"/%1_tmp.ico"_s.arg(gameIdStr);
+    const QString backupPngPath = dirPath + u"/%1_previous.png"_s.arg(gameIdStr);
+    const QString tmpPngPattern = u"%1_tmp*.png"_s.arg(gameIdStr);
+    for (const QFileInfo &entry : dir.entryInfoList({tmpPngPattern}, QDir::Files))
+        QFile::remove(entry.filePath());
+    QFile::remove(tmpIcoPath);
+    QFile::remove(backupPngPath);
 
     QProcess wrestool;
     if (!runProcess(wrestool, u"wrestool"_s, {u"-t"_s, u"14"_s, u"-x"_s, exePath}))
@@ -60,7 +65,6 @@ QString extractIcon(const QUuid &gameId, const QString &exePath) {
         return {};
     }
 
-    const QString tmpIcoPath = dirPath + u"/%1_tmp.ico"_s.arg(gameIdStr);
     QFile tmpIcoFile(tmpIcoPath);
     if (!tmpIcoFile.open(QIODevice::WriteOnly)) {
         return {};
@@ -99,8 +103,20 @@ QString extractIcon(const QUuid &gameId, const QString &exePath) {
         return {};
     }
 
-    QFile::remove(finalPngPath);
+    const bool hadPrevious = QFileInfo::exists(finalPngPath);
+    if (hadPrevious && !QFile::rename(finalPngPath, backupPngPath)) {
+        for (const QFileInfo &entry : entries)
+            if (entry.filePath() != bestPngPath)
+                QFile::remove(entry.filePath());
+        QFile::remove(bestPngPath);
+        return {};
+    }
+
     const bool renamed = QFile::rename(bestPngPath, finalPngPath);
+    if (!renamed && hadPrevious)
+        QFile::rename(backupPngPath, finalPngPath);
+    else if (renamed)
+        QFile::remove(backupPngPath);
 
     // Clean up all other extracted files (and the best one if rename failed)
     for (const QFileInfo &entry : entries) {
