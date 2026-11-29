@@ -15,7 +15,10 @@ private Q_SLOTS:
     void init();
     void malformedSettingsAreQuarantined();
     void nonObjectSettingsAreQuarantined();
-    void legacyApiKeyIsRetainedWhenKWalletIsUnavailable();
+    void legacyApiKeyMigration();
+    void savingApiKeyWithoutKeyringFailsGracefully();
+    void savingSettingsWithoutKeyChangeSucceeds();
+    void unmigratedLegacyKeySurvivesSettingsSave();
 
 private:
     QString settingsDirectory() const;
@@ -49,7 +52,7 @@ void SettingsTest::malformedSettingsAreQuarantined() {
     settings.close();
 
     SettingsStore store;
-    const AppSettings loaded = SettingsStore::loadBasic();
+    const AppSettings loaded = store.loadBasic();
     QVERIFY(loaded.defaultProton.isEmpty());
 
     const QStringList backups = quarantinedFiles();
@@ -73,7 +76,8 @@ void SettingsTest::nonObjectSettingsAreQuarantined() {
     QCOMPARE(settings.write(original), original.size());
     settings.close();
 
-    SettingsStore::loadBasic();
+    SettingsStore store;
+    store.loadBasic();
 
     const QStringList backups = quarantinedFiles();
     QCOMPARE(backups.size(), 1);
@@ -82,7 +86,7 @@ void SettingsTest::nonObjectSettingsAreQuarantined() {
     QCOMPARE(backup.readAll(), original);
 }
 
-void SettingsTest::legacyApiKeyIsRetainedWhenKWalletIsUnavailable() {
+void SettingsTest::legacyApiKeyMigration() {
     QStandardPaths::setTestModeEnabled(true);
     QDir(settingsDirectory()).removeRecursively();
     QVERIFY(QDir().mkpath(settingsDirectory()));
@@ -96,15 +100,74 @@ void SettingsTest::legacyApiKeyIsRetainedWhenKWalletIsUnavailable() {
     settings.write(QJsonDocument(obj).toJson());
     settings.close();
 
-    const AppSettings loaded = SettingsStore::loadBasic();
+    SettingsStore store;
+    const AppSettings loaded = store.loadBasic();
     QCOMPARE(loaded.defaultProton, u"GE-Proton"_s);
     QVERIFY(loaded.steamgridApiKey.isEmpty());
 
     QFile reloaded(settingsPath());
     QVERIFY(reloaded.open(QIODevice::ReadOnly));
     const QJsonObject savedObj = QJsonDocument::fromJson(reloaded.readAll()).object();
-    QCOMPARE(savedObj.value(u"steamgridApiKey"_s).toString(), u"legacy-secret-key"_s);
+    if (SettingsStore::keyringAvailable()) {
+        // Key was migrated into the wallet and stripped from the file.
+        QVERIFY(!savedObj.contains(u"steamgridApiKey"_s));
+        QCOMPARE(SettingsStore::loadApiKey(), u"legacy-secret-key"_s);
+    } else {
+        // Without a keyring the legacy key is preserved for a later migration.
+        QCOMPARE(savedObj.value(u"steamgridApiKey"_s).toString(), u"legacy-secret-key"_s);
+    }
     QCOMPARE(savedObj.value(u"defaultProton"_s).toString(), u"GE-Proton"_s);
+}
+
+void SettingsTest::savingApiKeyWithoutKeyringFailsGracefully() {
+    if (SettingsStore::keyringAvailable())
+        QSKIP("A wallet is available in this environment");
+
+    SettingsStore store;
+    AppSettings s;
+    s.steamgridApiKey = u"secret-key"_s;
+    QVERIFY(!store.save(s));
+
+    QVERIFY(SettingsStore::loadApiKey().isEmpty());
+    QVERIFY(!SettingsStore::hasApiKey());
+}
+
+void SettingsTest::savingSettingsWithoutKeyChangeSucceeds() {
+    SettingsStore store;
+    AppSettings s;
+    s.defaultProton = u"GE-Proton"_s;
+    s.defaultLaunchArgs = u"--windowed"_s;
+    QVERIFY(store.save(s));
+
+    const AppSettings loaded = store.loadBasic();
+    QCOMPARE(loaded.defaultProton, u"GE-Proton"_s);
+    QCOMPARE(loaded.defaultLaunchArgs, u"--windowed"_s);
+}
+
+void SettingsTest::unmigratedLegacyKeySurvivesSettingsSave() {
+    QJsonObject obj;
+    obj[u"defaultProton"_s] = u"GE-Proton"_s;
+    obj[u"steamgridApiKey"_s] = u"legacy-secret-key"_s;
+
+    QFile settings(settingsPath());
+    QVERIFY(settings.open(QIODevice::WriteOnly));
+    settings.write(QJsonDocument(obj).toJson());
+    settings.close();
+
+    SettingsStore store;
+    QVERIFY(store.loadBasic().steamgridApiKey.isEmpty());
+    if (SettingsStore::keyringAvailable())
+        QSKIP("A wallet is available; this path is covered by the no-keyring test target");
+
+    AppSettings update;
+    update.defaultLaunchArgs = u"--windowed"_s;
+    QVERIFY(store.save(update));
+
+    QFile reloaded(settingsPath());
+    QVERIFY(reloaded.open(QIODevice::ReadOnly));
+    const QJsonObject saved = QJsonDocument::fromJson(reloaded.readAll()).object();
+    QCOMPARE(saved.value(u"steamgridApiKey"_s).toString(), u"legacy-secret-key"_s);
+    QCOMPARE(saved.value(u"defaultLaunchArgs"_s).toString(), u"--windowed"_s);
 }
 
 QTEST_MAIN(SettingsTest)

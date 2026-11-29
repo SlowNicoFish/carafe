@@ -302,6 +302,7 @@ void GameLibrary::startIconExtraction(const QUuid &gameId, const QString &exePat
                                                    }
                                                    if (!guard->m_storage.saveLibrary(candidate)) {
                                                        guard->setError(u"Could not save the extracted game icon."_s);
+                                                       Q_EMIT guard->iconExtractionFailed(gameId, guard->m_lastError);
                                                    } else {
                                                        game.iconPath = path;
                                                        guard->m_model.updateGame(game);

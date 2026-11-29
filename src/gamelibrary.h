@@ -61,6 +61,9 @@ public:
     /** Asynchronously extracts an icon from `exePath` and stores it on the game. */
     void triggerIconExtraction(const QUuid &gameId, const QString &exePath);
 
+Q_SIGNALS:
+    void iconExtractionFailed(const QUuid &gameId, const QString &error);
+
 private:
     void startIconExtraction(const QUuid &gameId, const QString &exePath);
     void setError(const QString &error);

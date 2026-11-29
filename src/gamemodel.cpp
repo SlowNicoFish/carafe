@@ -84,8 +84,13 @@ QHash<int, QByteArray> GameModel::roleNames() const {
 
 void GameModel::setGames(const QList<Game> &games) {
     beginResetModel();
+    QSet<QUuid> stillRunning;
+    for (const Game &game : games) {
+        if (m_running.contains(game.id))
+            stillRunning.insert(game.id);
+    }
+    m_running = stillRunning;
     m_games = games;
-    m_running.clear();
     endResetModel();
     Q_EMIT countChanged();
 }

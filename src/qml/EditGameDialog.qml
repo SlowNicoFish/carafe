@@ -13,6 +13,9 @@ Kirigami.Dialog {
     property var protonBuilds: []
     property var filePicker
     property bool _fetchingArtwork: false
+    property string _originalProtonVersion: ""
+    property string _gridRequestId: ""
+    property string _iconRequestId: ""
     property string _pendingFetchTitle: ""
     property bool _gridArtworkDone: false
     property bool _iconArtworkDone: false
@@ -34,7 +37,10 @@ Kirigami.Dialog {
         _gridPath = game.gridPath ?? "";
         _iconPath = game.steamgridIconPath ?? "";
         _fetchingArtwork = false;
-        const idx = protonCombo.find(game.protonVersion ?? "");
+        _gridRequestId = "";
+        _iconRequestId = "";
+        _originalProtonVersion = game.protonVersion ?? "";
+        const idx = protonCombo.find(_originalProtonVersion);
         protonCombo.currentIndex = idx;
         dialog.open();
     }
@@ -185,7 +191,7 @@ Kirigami.Dialog {
                 onClicked: {
                     const title = titleField.text.trim();
                     dialog._pendingFetchTitle = title;
-                    steamGridKeyDialog.openForRequest();
+                    steamGridKeyDialog.openForRequest("");
                 }
             }
         }
@@ -197,6 +203,7 @@ Kirigami.Dialog {
             icon.name: "document-save"
             onTriggered: {
                 if (titleField.text.trim() === "" || exeField.text.trim() === "") {
+                    validationMessage.text = "Game name and executable path are required.";
                     validationMessage.visible = true;
                     return;
                 }
@@ -206,7 +213,7 @@ Kirigami.Dialog {
                     launchArgs: launchArgsField.text,
                     wrapperCommand: wrapperField.text,
                     prefixPath: prefixField.text.trim(),
-                    protonVersion: protonCombo.currentIndex >= 0 ? protonCombo.currentText : "",
+                    protonVersion: protonCombo.currentIndex >= 0 ? protonCombo.currentText : dialog._originalProtonVersion,
                     umuId: umuField.text.trim(),
                     gridPath: dialog._gridPath,
                     steamgridIconPath: dialog._iconPath
@@ -223,41 +230,41 @@ Kirigami.Dialog {
 
     SteamGridKeyDialog {
         id: steamGridKeyDialog
-        onKeyAccepted: apiKey => {
+        onKeyAccepted: (apiKey, requestContext) => {
             dialog._gridArtworkDone = false;
             dialog._iconArtworkDone = false;
             dialog._fetchingArtwork = true;
-            Backend.fetchGridArtwork(dialog._pendingFetchTitle, apiKey);
-            Backend.fetchIconArtwork(dialog._pendingFetchTitle, apiKey);
+            dialog._gridRequestId = Backend.fetchGridArtwork(dialog._pendingFetchTitle, apiKey);
+            dialog._iconRequestId = Backend.fetchIconArtwork(dialog._pendingFetchTitle, apiKey);
         }
     }
 
     Connections {
         target: Backend
-        function onGridPreviewReady(gameName, path) {
-            if (gameName === dialog._pendingFetchTitle) {
+        function onGridPreviewReady(requestId, gameName, path) {
+            if (requestId === dialog._gridRequestId) {
                 dialog._gridArtworkDone = true;
                 dialog._gridPath = path;
                 dialog._fetchingArtwork = !dialog._gridArtworkDone || !dialog._iconArtworkDone;
             }
         }
-        function onIconPreviewReady(gameName, path) {
-            if (gameName === dialog._pendingFetchTitle) {
+        function onIconPreviewReady(requestId, gameName, path) {
+            if (requestId === dialog._iconRequestId) {
                 dialog._iconArtworkDone = true;
                 dialog._iconPath = path;
                 dialog._fetchingArtwork = !dialog._gridArtworkDone || !dialog._iconArtworkDone;
             }
         }
-        function onGridPreviewFailed(gameName, error) {
-            if (gameName === dialog._pendingFetchTitle) {
+        function onGridPreviewFailed(requestId, gameName, error) {
+            if (requestId === dialog._gridRequestId) {
                 dialog._gridArtworkDone = true;
                 dialog._fetchingArtwork = !dialog._gridArtworkDone || !dialog._iconArtworkDone;
                 validationMessage.text = error;
                 validationMessage.visible = true;
             }
         }
-        function onIconPreviewFailed(gameName, error) {
-            if (gameName === dialog._pendingFetchTitle) {
+        function onIconPreviewFailed(requestId, gameName, error) {
+            if (requestId === dialog._iconRequestId) {
                 dialog._iconArtworkDone = true;
                 dialog._fetchingArtwork = !dialog._gridArtworkDone || !dialog._iconArtworkDone;
                 validationMessage.text = error;

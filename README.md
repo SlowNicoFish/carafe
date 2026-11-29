@@ -13,14 +13,14 @@ A KDE Plasma-native game launcher for Windows games via Proton/UMU. Built with Q
 
 ### Dependencies
 
-Dependencies: 
-CMake 4.2+, Clang, `openmp`, Qt 6.6+, KF6, `umu-launcher`. 
+Dependencies:
+CMake 4.2+, Clang, Qt 6.6+, KF6 (CoreAddons and Kirigami), `extra-cmake-modules`, and `umu-launcher`.
 KF6 Wallet, `icoutils`, and `xdg-desktop-portal-kde` are optional runtime dependencies.
 
 #### Arch Deps
 
 ```bash
-sudo pacman -S --needed openmp cmake extra-cmake-modules umu-launcher ninja icoutils just vulkan-headers clang
+sudo pacman -S --needed cmake extra-cmake-modules umu-launcher ninja icoutils just clang
 ```
 
 For the KDE-integrated file picker, also install `xdg-desktop-portal-kde`.
@@ -38,9 +38,9 @@ just run
 ### Release
 
 ```bash
-just configure release
-just build release
-sudo just install release
+just configure Release
+just build Release
+sudo just install Release
 ```
 
 ### Direct CMake
@@ -60,7 +60,7 @@ just configure
 just test
 ```
 
-The test recipe builds first. For Release, use `just configure release` and `just test release`. For a direct CMake build:
+The test recipe builds first. For Release, use `just configure Release` and `just test Release`. For a direct CMake build:
 
 ```bash
 cmake -B build -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++

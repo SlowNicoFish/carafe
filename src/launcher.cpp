@@ -26,6 +26,8 @@ Launcher::Launcher(QObject *parent)
     connectSteamGrid();
     connect(&m_launch, &LaunchManager::processStopped, this,
             [this](const QUuid &uuid) { m_games.model()->setRunning(uuid, false); });
+    connect(&m_games, &GameLibrary::iconExtractionFailed, this,
+            [this](const QUuid &, const QString &error) { Q_EMIT toastMessage(error); });
 }
 
 Launcher::~Launcher() = default;
@@ -35,10 +37,11 @@ void Launcher::connectSteamGrid() {
         if (auto it = m_previewRequests.find(gameId); it != m_previewRequests.end()) {
             const QString name = it.value();
             m_previewRequests.erase(it);
+            const QString requestId = gameId.toString(QUuid::WithoutBraces);
             if (isIcon)
-                Q_EMIT iconPreviewReady(name, path);
+                Q_EMIT iconPreviewReady(requestId, name, path);
             else
-                Q_EMIT gridPreviewReady(name, path);
+                Q_EMIT gridPreviewReady(requestId, name, path);
             return;
         }
         Game game = m_games.model()->gameById(gameId);
@@ -55,10 +58,11 @@ void Launcher::connectSteamGrid() {
         if (auto it = m_previewRequests.find(gameId); it != m_previewRequests.end()) {
             const QString name = it.value();
             m_previewRequests.erase(it);
+            const QString requestId = gameId.toString(QUuid::WithoutBraces);
             if (isIcon)
-                Q_EMIT iconPreviewFailed(name, error);
+                Q_EMIT iconPreviewFailed(requestId, name, error);
             else
-                Q_EMIT gridPreviewFailed(name, error);
+                Q_EMIT gridPreviewFailed(requestId, name, error);
             return;
         }
         Q_EMIT toastMessage(u"%1: %2"_s.arg(isIcon ? u"Icon"_s : u"Grid art"_s, error));
@@ -101,7 +105,13 @@ void Launcher::setSettings(const AppSettings &settings) {
 }
 
 void Launcher::loadLibrary() {
+    const QSet<QUuid> running = m_launch.runningGameIds();
     m_games.load(defaultProton(), [this](const QString &version) { return m_proton.resolvePath(version); });
+    // setGames() resets the model. Restore the state of processes still tracked.
+    for (const QUuid &id : running) {
+        if (m_games.model()->gameById(id).isValid())
+            m_games.model()->setRunning(id, true);
+    }
 }
 
 void Launcher::reloadProtonBuilds() {
@@ -180,8 +190,9 @@ bool Launcher::removeGame(const QString &gameId, bool removePrefix) {
     if (uuid.isNull())
         return false;
 
-    m_launch.stop(uuid);
     const bool removed = m_games.removeGame(uuid, removePrefix);
+    if (removed)
+        m_launch.stop(uuid);
     if (!m_games.lastError().isEmpty())
         Q_EMIT toastMessage(m_games.lastError());
     return removed;
@@ -287,26 +298,28 @@ void Launcher::fetchGameArtwork(const QString &gameId, const QString &oneTimeApi
     m_steamGrid.fetchIcon(game.title, uuid, apiKey);
 }
 
-void Launcher::fetchGridArtwork(const QString &gameName, const QString &oneTimeApiKey) {
+QString Launcher::fetchGridArtwork(const QString &gameName, const QString &oneTimeApiKey) {
     const QUuid id = QUuid::createUuid();
     m_previewRequests.insert(id, gameName);
     const QString apiKey = apiKeyForRequest(oneTimeApiKey);
     if (apiKey.isEmpty()) {
         Q_EMIT m_steamGrid.gridError(id, u"No API key was provided and no key is available in KWallet."_s);
-        return;
+        return id.toString(QUuid::WithoutBraces);
     }
     m_steamGrid.fetchGrid(gameName, id, apiKey);
+    return id.toString(QUuid::WithoutBraces);
 }
 
-void Launcher::fetchIconArtwork(const QString &gameName, const QString &oneTimeApiKey) {
+QString Launcher::fetchIconArtwork(const QString &gameName, const QString &oneTimeApiKey) {
     const QUuid id = QUuid::createUuid();
     m_previewRequests.insert(id, gameName);
     const QString apiKey = apiKeyForRequest(oneTimeApiKey);
     if (apiKey.isEmpty()) {
         Q_EMIT m_steamGrid.iconError(id, u"No API key was provided and no key is available in KWallet."_s);
-        return;
+        return id.toString(QUuid::WithoutBraces);
     }
     m_steamGrid.fetchIcon(gameName, id, apiKey);
+    return id.toString(QUuid::WithoutBraces);
 }
 
 void Launcher::runInstaller(const QString &installerPath, const QString &prefixPath, const QString &protonVersion) {
@@ -391,7 +404,7 @@ QString Launcher::importImage(const QString &sourcePath, const QString &gameId, 
 bool Launcher::saveSettings(const QVariantMap &settings) {
     AppSettings s;
     s.defaultProton = settings.value(u"defaultProton"_s).toString();
-    s.steamgridApiKey = settings.value(u"steamgridApiKey"_s).toString();
+    s.steamgridApiKey = settings.value(u"steamgridApiKey"_s).toString().trimmed();
     s.removeSteamgridApiKey = settings.value(u"removeSteamgridApiKey"_s).toBool();
     s.defaultLaunchArgs = settings.value(u"defaultLaunchArgs"_s).toString();
     s.defaultWrapperCommand = settings.value(u"defaultWrapperCommand"_s).toString();
@@ -406,9 +419,9 @@ bool Launcher::saveSettings(const QVariantMap &settings) {
 
     setSettings(s);
     reloadProtonBuilds();
-    const QString message = !s.steamgridApiKey.isEmpty() ? u"API key saved in KWallet."_s
-                            : s.removeSteamgridApiKey    ? u"Saved API key removed."_s
-                                                         : u"Settings saved."_s;
+    const QString message = s.removeSteamgridApiKey        ? u"Saved API key removed."_s
+                            : !s.steamgridApiKey.isEmpty() ? u"API key saved in KWallet."_s
+                                                           : u"Settings saved."_s;
     Q_EMIT toastMessage(message);
     return true;
 }

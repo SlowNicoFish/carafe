@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.kirigami.dialogs as KirigamiDialogs
-import org.kde.carafe 1.0
+import io.marlonn.carafe 1.0
 
 Kirigami.ApplicationWindow {
     id: window
@@ -47,11 +47,8 @@ Kirigami.ApplicationWindow {
         property string viewMode: "grid"
     }
 
-    property string pendingArtworkGameId: ""
-
     function fetchArtwork(gameId) {
-        pendingArtworkGameId = gameId;
-        steamGridKeyDialog.openForRequest();
+        steamGridKeyDialog.openForRequest(gameId);
     }
 
     function runExeInPrefix(gameId) {
@@ -154,8 +151,10 @@ Kirigami.ApplicationWindow {
 
     SteamGridKeyDialog {
         id: steamGridKeyDialog
-        onKeyAccepted: apiKey => {
-            Backend.fetchGameArtwork(window.pendingArtworkGameId, apiKey);
+        onKeyAccepted: (apiKey, gameId) => {
+            if (gameId.length === 0)
+                return;
+            Backend.fetchGameArtwork(gameId, apiKey);
             toastBar.showMessage("Fetching artwork…", false);
         }
     }

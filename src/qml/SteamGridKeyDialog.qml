@@ -8,13 +8,16 @@ Kirigami.Dialog {
     title: "SteamGridDB API Key"
     padding: Kirigami.Units.largeSpacing
 
-    signal keyAccepted(string apiKey)
+    signal keyAccepted(string apiKey, string requestContext)
+
+    property string requestContext: ""
 
     onClosed: apiKeyField.clear()
 
-    function openForRequest() {
+    function openForRequest(context) {
+        dialog.requestContext = context;
         if (Backend.hasSavedApiKey()) {
-            dialog.keyAccepted("");
+            dialog.keyAccepted("", dialog.requestContext);
             return;
         }
         apiKeyField.clear();
@@ -30,7 +33,7 @@ Kirigami.Dialog {
                 const key = apiKeyField.text.trim();
                 apiKeyField.clear();
                 dialog.close();
-                dialog.keyAccepted(key);
+                dialog.keyAccepted(key, dialog.requestContext);
             }
         },
         Kirigami.Action {
@@ -60,7 +63,7 @@ Kirigami.Dialog {
                 const key = text.trim();
                 clear();
                 dialog.close();
-                dialog.keyAccepted(key);
+                dialog.keyAccepted(key, dialog.requestContext);
             }
         }
     }

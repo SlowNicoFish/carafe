@@ -21,6 +21,8 @@ public:
 
 private:
     static QString libraryPath();
-    void quarantineLibrary() const;
+    bool quarantineLibrary() const;
     void quarantineInvalidRecords(const QJsonArray &records) const;
+
+    mutable bool m_loadFailed = false;
 };

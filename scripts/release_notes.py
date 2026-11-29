@@ -2,11 +2,16 @@
 
 import re
 import sys
+from pathlib import Path
 
 
 def main() -> int:
+    if len(sys.argv) != 2:
+        print("Usage: release_notes.py VERSION", file=sys.stderr)
+        return 1
+
     version = sys.argv[1]
-    text = open("CHANGELOG.md").read()
+    text = Path("CHANGELOG.md").read_text(encoding="utf-8")
     match = re.search(
         rf"^## \[{re.escape(version)}\][^\n]*\n",
         text,

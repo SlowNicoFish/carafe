@@ -39,6 +39,14 @@ public:
     /** Whether the given game currently has a tracked process running. */
     bool isRunning(const QUuid &gameUuid) const;
 
+    /** Ids of all currently tracked games (used to reconcile the model on reload). */
+    QSet<QUuid> runningGameIds() const {
+        QSet<QUuid> ids;
+        for (auto it = m_runningGames.cbegin(); it != m_runningGames.cend(); ++it)
+            ids.insert(it.key());
+        return ids;
+    }
+
     /**
      * Starts `umu-run <exePath> <args...>` through the optional host wrapper
      * command. `onTerminal(ok, message)` is invoked exactly once, on either
@@ -59,4 +67,5 @@ Q_SIGNALS:
 private:
     QMap<QUuid, QProcess *> m_runningGames;
     QSet<QProcess *> m_stoppedProcesses;
+    bool m_shuttingDown = false;
 };

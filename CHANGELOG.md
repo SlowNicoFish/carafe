@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Prefer Qt's XDG Desktop Portal platform theme for integrated file dialogs.
 - Store application settings in `~/.config/carafe/settings.json` and UI preferences in `~/.config/carafe/carafe.conf`.
+- Harden launch and artwork handling with bounded process output, safer process cleanup, trusted SteamGridDB downloads, and transactional API-key changes.
+- Add regression coverage for launch arguments, Proton discovery, artwork validation, and release scripts.
 
 ## [0.2.2] - 2026-11-28
 

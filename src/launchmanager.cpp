@@ -2,9 +2,43 @@
 #include "shellargs.h"
 
 #include <QTimer>
+#ifdef Q_OS_UNIX
+#include <csignal>
+#include <unistd.h>
+#endif
 using namespace Qt::Literals::StringLiterals;
 
 static constexpr auto UMU_RUN = "umu-run";
+
+namespace {
+
+#ifdef Q_OS_UNIX
+void configureProcessGroup(QProcess *process) {
+    QProcess::UnixProcessParameters params;
+    params.flags =
+        QProcess::UnixProcessFlag::CreateNewSession | QProcess::UnixProcessFlag::DisconnectControllingTerminal;
+    process->setUnixProcessParameters(params);
+}
+
+void signalProcessGroup(QProcess *process, bool force) {
+    const qint64 pid = process->processId();
+    if (pid > 0) {
+        // New session => the child's pid is its process group id.
+        ::kill(-static_cast<pid_t>(pid), force ? SIGKILL : SIGTERM);
+    } else if (force) {
+        process->kill();
+    } else {
+        process->terminate();
+    }
+}
+#else
+void configureProcessGroup(QProcess *) {}
+void signalProcessGroup(QProcess *process, bool force) {
+    force ? process->kill() : process->terminate();
+}
+#endif
+
+} // namespace
 
 LaunchManager::LaunchManager(QObject *parent)
     : QObject(parent) {}
@@ -30,6 +64,10 @@ void LaunchManager::start(const Spec &spec, const std::function<void()> &onStart
     programArgs << spec.exePath << spec.args;
 
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    // Never inherit a prefix/Proton/UMU id from the launcher's own environment.
+    env.remove(u"GAMEID"_s);
+    env.remove(u"WINEPREFIX"_s);
+    env.remove(u"PROTONPATH"_s);
     const QString gameIdValue = spec.overrideGameId.isEmpty() ? spec.umuId : spec.overrideGameId;
     if (!gameIdValue.isEmpty())
         env.insert(u"GAMEID"_s, gameIdValue);
@@ -39,6 +77,7 @@ void LaunchManager::start(const Spec &spec, const std::function<void()> &onStart
         env.insert(u"PROTONPATH"_s, spec.protonPath);
 
     QProcess *process = new QProcess(this);
+    configureProcessGroup(process);
     process->setProcessEnvironment(env);
 
     // Register before starting so signal handlers always see consistent state.
@@ -50,7 +89,7 @@ void LaunchManager::start(const Spec &spec, const std::function<void()> &onStart
     auto finished = std::make_shared<bool>(false);
     auto finishProcess = [this, process, tracked, uuid = spec.gameUuid, onTerminal, finished](bool ok,
                                                                                               const QString &message) {
-        if (*finished)
+        if (*finished || m_shuttingDown)
             return;
         *finished = true;
         const bool wasStopped = tracked && m_stoppedProcesses.remove(process);
@@ -95,22 +134,30 @@ void LaunchManager::stop(const QUuid &gameUuid) {
         return;
 
     m_stoppedProcesses.insert(process);
-    process->terminate();
+    signalProcessGroup(process, false);
     QTimer::singleShot(1500, process, [process] {
         if (process->state() != QProcess::NotRunning)
-            process->kill();
+            signalProcessGroup(process, true);
     });
 }
 
 void LaunchManager::terminateAll() {
+    m_shuttingDown = true;
     const auto processes = m_runningGames.values();
     for (QProcess *process : processes) {
         if (process->state() != QProcess::NotRunning) {
-            process->terminate();
-            if (!process->waitForFinished(3000))
-                process->kill();
+            signalProcessGroup(process, false);
+            if (!process->waitForFinished(3000)) {
+                signalProcessGroup(process, true);
+                process->waitForFinished(1000);
+            }
         }
+        // Shutdown is synchronous: suppress callbacks and destroy children here.
+        process->disconnect();
+        delete process;
     }
     m_runningGames.clear();
     m_stoppedProcesses.clear();
+    // This may also be called outside the destructor. Leave the manager usable.
+    m_shuttingDown = false;
 }

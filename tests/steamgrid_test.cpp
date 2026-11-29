@@ -1,0 +1,228 @@
+#include "steamgrid.h"
+
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QTest>
+#include <QTimer>
+
+#include <algorithm>
+#include <cstring>
+
+using namespace Qt::Literals::StringLiterals;
+
+namespace {
+
+class FakeReply : public QNetworkReply {
+public:
+    FakeReply(const QNetworkRequest &request, const QByteArray &payload, const QString &contentType, QObject *parent)
+        : QNetworkReply(parent)
+        , m_payload(payload) {
+        setRequest(request);
+        setUrl(request.url());
+        setOperation(QNetworkAccessManager::GetOperation);
+        setAttribute(QNetworkRequest::HttpStatusCodeAttribute, 200);
+        setHeader(QNetworkRequest::ContentTypeHeader, contentType);
+        open(QIODevice::ReadOnly | QIODevice::Unbuffered);
+    }
+
+    void send() {
+        setFinished(true);
+        Q_EMIT readyRead();
+        Q_EMIT finished();
+    }
+
+    void abort() override {}
+
+protected:
+    qint64 bytesAvailable() const override { return m_payload.size() - m_offset + QNetworkReply::bytesAvailable(); }
+
+    qint64 readData(char *data, qint64 maxSize) override {
+        const qint64 available = m_payload.size() - m_offset;
+        if (available <= 0)
+            return 0;
+        const qint64 count = std::min(maxSize, available);
+        std::memcpy(data, m_payload.constData() + m_offset, static_cast<size_t>(count));
+        m_offset += count;
+        return count;
+    }
+
+private:
+    QByteArray m_payload;
+    qint64 m_offset = 0;
+};
+
+class FakeNetworkAccessManager : public QNetworkAccessManager {
+public:
+    QList<QNetworkRequest> requests;
+    QList<QByteArray> payloads;
+    QList<QString> contentTypes;
+
+protected:
+    QNetworkReply *createRequest(Operation, const QNetworkRequest &request, QIODevice *) override {
+        const int index = requests.size();
+        requests.append(request);
+        const QByteArray payload = index < payloads.size() ? payloads.at(index) : QByteArray{};
+        const QString contentType = index < contentTypes.size() ? contentTypes.at(index) : u"application/json"_s;
+        auto *reply = new FakeReply(request, payload, contentType, this);
+        QTimer::singleShot(0, reply, [reply] { reply->send(); });
+        return reply;
+    }
+};
+
+QByteArray searchResponse() {
+    return R"({"data":[{"id":42,"name":"My Game"}]})";
+}
+
+QByteArray assetListResponse(const QString &url) {
+    return QJsonDocument(QJsonObject{{u"data"_s, QJsonArray{QJsonObject{{u"url"_s, url}}}}}).toJson();
+}
+
+QByteArray pngBytes() {
+    return QByteArray::fromHex("89504e470d0a1a0a") + "png payload";
+}
+
+QString assetDirectory() {
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/carafe/icons"_s;
+}
+
+} // namespace
+
+class SteamGridTest : public QObject {
+    Q_OBJECT
+
+private Q_SLOTS:
+    void validatesAssetUrls_data();
+    void validatesAssetUrls();
+    void detectsImageFormats();
+    void fetchesArtworkWithoutLeakingTheApiKey();
+    void rejectsUnsafeAssetUrlsFromApiResponse_data();
+    void rejectsUnsafeAssetUrlsFromApiResponse();
+    void rejectsNonImagePayloads();
+    void rejectsImageContentTypeWithNonImageBytes();
+    void rejectsOversizedImageResponse();
+};
+
+void SteamGridTest::validatesAssetUrls_data() {
+    QTest::addColumn<QString>("url");
+    QTest::addColumn<bool>("allowed");
+
+    QTest::newRow("cdn https") << u"https://cdn.steamgriddb.com/a.png"_s << true;
+    QTest::newRow("api https") << u"https://www.steamgriddb.com/a.png"_s << true;
+    QTest::newRow("http") << u"http://cdn.steamgriddb.com/a.png"_s << false;
+    QTest::newRow("local file") << u"file:///etc/passwd"_s << false;
+    QTest::newRow("other host") << u"https://evil.example/a.png"_s << false;
+    QTest::newRow("host suffix trick") << u"https://cdn.steamgriddb.com.evil.example/a.png"_s << false;
+    QTest::newRow("nonstandard port") << u"https://cdn.steamgriddb.com:8443/a.png"_s << false;
+    QTest::newRow("user info trick") << u"https://user@cdn.steamgriddb.com/a.png"_s << false;
+}
+
+void SteamGridTest::validatesAssetUrls() {
+    QFETCH(QString, url);
+    QFETCH(bool, allowed);
+    QCOMPARE(SteamGrid::isAllowedAssetUrl(QUrl(url)), allowed);
+}
+
+void SteamGridTest::detectsImageFormats() {
+    QCOMPARE(SteamGrid::imageExtension(QByteArray::fromHex("89504e470d0a1a0a")), u"png"_s);
+    QCOMPARE(SteamGrid::imageExtension(QByteArray::fromHex("ffd8ffe0")), u"jpg"_s);
+    QCOMPARE(SteamGrid::imageExtension(QByteArray("RIFF1234WEBPVP8 ")), u"webp"_s);
+    QVERIFY(SteamGrid::imageExtension("not an image").isEmpty());
+}
+
+void SteamGridTest::fetchesArtworkWithoutLeakingTheApiKey() {
+    FakeNetworkAccessManager nam;
+    nam.payloads = {searchResponse(), assetListResponse(u"https://cdn.steamgriddb.com/grid.png"_s), pngBytes()};
+    nam.contentTypes = {u"application/json"_s, u"application/json"_s, u"image/png"_s};
+
+    SteamGrid grid(&nam);
+    const QUuid id = QUuid::createUuid();
+    QSignalSpy fetched(&grid, &SteamGrid::gridFetched);
+    const QString path = assetDirectory() + u"/%1_grid.png"_s.arg(id.toString(QUuid::WithoutBraces));
+    QFile::remove(path);
+
+    QSignalSpy errors(&grid, &SteamGrid::gridError);
+    grid.fetchGrid(u"My Game"_s, id, u"secret-key"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(fetched.count(), 1, 3000);
+
+    QCOMPARE(nam.requests.size(), 3);
+    QCOMPARE(nam.requests.at(0).rawHeader("Authorization"), QByteArray("Bearer secret-key"));
+    QCOMPARE(nam.requests.at(1).rawHeader("Authorization"), QByteArray("Bearer secret-key"));
+    QVERIFY(nam.requests.at(2).rawHeader("Authorization").isEmpty());
+    for (const QNetworkRequest &request : nam.requests)
+        QCOMPARE(request.attribute(QNetworkRequest::RedirectPolicyAttribute).toInt(),
+                 int(QNetworkRequest::SameOriginRedirectPolicy));
+
+    QCOMPARE(fetched.takeFirst().at(1).toString(), path);
+    QFile saved(path);
+    QVERIFY(saved.open(QIODevice::ReadOnly));
+    QCOMPARE(saved.readAll(), pngBytes());
+    saved.remove();
+}
+
+void SteamGridTest::rejectsUnsafeAssetUrlsFromApiResponse_data() {
+    QTest::addColumn<QString>("url");
+    QTest::newRow("file") << u"file:///etc/passwd"_s;
+    QTest::newRow("http") << u"http://cdn.steamgriddb.com/grid.png"_s;
+    QTest::newRow("other host") << u"https://evil.example/grid.png"_s;
+}
+
+void SteamGridTest::rejectsUnsafeAssetUrlsFromApiResponse() {
+    QFETCH(QString, url);
+    FakeNetworkAccessManager nam;
+    nam.payloads = {searchResponse(), assetListResponse(url), "secret file contents"};
+    SteamGrid grid(&nam);
+    QSignalSpy error(&grid, &SteamGrid::gridError);
+
+    grid.fetchGrid(u"My Game"_s, QUuid::createUuid(), u"secret-key"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(error.count(), 1, 3000);
+
+    QCOMPARE(nam.requests.size(), 2);
+    QVERIFY(error.takeFirst().at(1).toString().contains(u"trusted"_s));
+}
+
+void SteamGridTest::rejectsNonImagePayloads() {
+    FakeNetworkAccessManager nam;
+    nam.payloads = {searchResponse(), assetListResponse(u"https://cdn.steamgriddb.com/grid.png"_s), "not an image"};
+    nam.contentTypes = {u"application/json"_s, u"application/json"_s, u"text/plain"_s};
+    SteamGrid grid(&nam);
+    QSignalSpy error(&grid, &SteamGrid::gridError);
+
+    grid.fetchGrid(u"My Game"_s, QUuid::createUuid(), u"secret-key"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(error.count(), 1, 3000);
+    QVERIFY(error.takeFirst().at(1).toString().contains(u"content type"_s));
+}
+
+void SteamGridTest::rejectsImageContentTypeWithNonImageBytes() {
+    FakeNetworkAccessManager nam;
+    nam.payloads = {searchResponse(), assetListResponse(u"https://cdn.steamgriddb.com/grid.png"_s), "not an image"};
+    nam.contentTypes = {u"application/json"_s, u"application/json"_s, u"image/png"_s};
+    SteamGrid grid(&nam);
+    QSignalSpy error(&grid, &SteamGrid::gridError);
+
+    grid.fetchGrid(u"My Game"_s, QUuid::createUuid(), u"secret-key"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(error.count(), 1, 3000);
+    QVERIFY(error.takeFirst().at(1).toString().contains(u"not a supported image"_s));
+}
+
+void SteamGridTest::rejectsOversizedImageResponse() {
+    FakeNetworkAccessManager nam;
+    nam.payloads = {searchResponse(), assetListResponse(u"https://cdn.steamgriddb.com/grid.png"_s),
+                    QByteArray(20 * 1024 * 1024 + 1, 'x')};
+    nam.contentTypes = {u"application/json"_s, u"application/json"_s, u"image/png"_s};
+    SteamGrid grid(&nam);
+    QSignalSpy error(&grid, &SteamGrid::gridError);
+
+    grid.fetchGrid(u"My Game"_s, QUuid::createUuid(), u"secret-key"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(error.count(), 1, 5000);
+    QVERIFY(error.takeFirst().at(1).toString().contains(u"20 MiB"_s));
+}
+
+QTEST_MAIN(SteamGridTest)
+#include "steamgrid_test.moc"

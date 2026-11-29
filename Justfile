@@ -19,7 +19,7 @@ format:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    mapfile -t FILES < <(git diff --name-only HEAD -- '*.cpp' '*.h' '*.hpp' '*.c')
+    mapfile -t FILES < <({ git diff --name-only HEAD -- '*.cpp' '*.h' '*.hpp' '*.c'; git ls-files --others --exclude-standard -- '*.cpp' '*.h' '*.hpp' '*.c'; } | sort -u)
     if [ "${#FILES[@]}" -eq 0 ]; then
         echo "No changed C++ files to format."
         exit 0
@@ -33,7 +33,7 @@ format-check:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    mapfile -t FILES < <(git diff --name-only HEAD -- '*.cpp' '*.h' '*.hpp' '*.c')
+    mapfile -t FILES < <({ git diff --name-only HEAD -- '*.cpp' '*.h' '*.hpp' '*.c'; git ls-files --others --exclude-standard -- '*.cpp' '*.h' '*.hpp' '*.c'; } | sort -u)
     if [ "${#FILES[@]}" -eq 0 ]; then
         echo "No changed C++ files to format."
         exit 0
@@ -180,9 +180,10 @@ release:
             echo "Error: release files staged no changes" >&2
             exit 1
         }
-        git commit \
+        git commit --only \
             -m "chore: release ${TAG}" \
-            -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+            -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>" \
+            -- CHANGELOG.md CMakeLists.txt "${METAINFO}"
     fi
 
     git push
@@ -193,4 +194,11 @@ release:
         --title "${TAG}" \
         --notes "${NOTES}"
 
-    echo "Done! https://github.com/marlonn/carafe/releases/tag/${TAG}"
+    REMOTE_URL=$(git remote get-url origin)
+    REMOTE_URL=${REMOTE_URL%.git}
+    if [[ "${REMOTE_URL}" == git@github.com:* ]]; then
+        REPO_SLUG=${REMOTE_URL#git@github.com:}
+    else
+        REPO_SLUG=$(sed -E 's#^https?://[^/]+/([^/]+/[^/]+)/?$#\1#' <<< "${REMOTE_URL}")
+    fi
+    echo "Done! https://github.com/${REPO_SLUG}/releases/tag/${TAG}"

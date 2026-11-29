@@ -29,12 +29,12 @@ class SettingsStore : public QObject {
 public:
     explicit SettingsStore(QObject *parent = nullptr);
 
-    static AppSettings loadBasic();
+    AppSettings loadBasic();
     /** Reads the SteamGridDB API key from KWallet (may block briefly). */
     static QString loadApiKey();
     /** Returns whether the SteamGridDB API key exists in KWallet. */
     static bool hasApiKey();
-    bool save(const AppSettings &settings) const;
+    bool save(const AppSettings &settings);
 
     /** Returns true when the system keyring is usable at run time. */
     static bool keyringAvailable();
@@ -42,4 +42,6 @@ public:
 private:
     static QString settingsPath();
     static bool writeSettingsFile(const QJsonObject &obj);
+
+    QString m_unmigratedLegacyKey;
 };

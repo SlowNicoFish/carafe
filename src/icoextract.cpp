@@ -2,10 +2,12 @@
 #include "app_paths.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
 
+#include <algorithm>
 using namespace Qt::Literals::StringLiterals;
 
 namespace IcoExtract {
@@ -25,6 +27,49 @@ bool runProcess(QProcess &process, const QString &program, const QStringList &ar
                 process.kill();
         }
         return false;
+    }
+
+    return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+}
+
+/** Runs a process, collecting stdout incrementally with a hard size limit. */
+bool runProcessWithBoundedOutput(QProcess &process, const QString &program, const QStringList &arguments,
+                                 QByteArray *output, qint64 maxBytes) {
+    constexpr int timeoutMs = 30000;
+    process.start(program, arguments);
+    if (!process.waitForStarted(timeoutMs))
+        return false;
+
+    QElapsedTimer timer;
+    timer.start();
+
+    while (process.state() != QProcess::NotRunning || process.bytesAvailable() > 0) {
+        const int remaining = timeoutMs - static_cast<int>(timer.elapsed());
+        if (remaining <= 0) {
+            process.kill();
+            process.waitForFinished();
+            return false;
+        }
+
+        // Drain the buffer as we go so the internal QProcess buffer cannot
+        // grow without bound while we wait for the child to exit.
+        while (process.bytesAvailable() > 0) {
+            const qint64 allowed = maxBytes + 1 - output->size();
+            if (allowed <= 0) {
+                process.kill();
+                process.waitForFinished();
+                return false;
+            }
+            output->append(process.read(allowed));
+            if (output->size() > maxBytes) {
+                process.kill();
+                process.waitForFinished();
+                return false;
+            }
+        }
+
+        if (process.state() != QProcess::NotRunning)
+            process.waitForReadyRead(std::min(remaining, 100));
     }
 
     return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
@@ -52,16 +97,11 @@ QString extractIcon(const QUuid &gameId, const QString &exePath) {
     QFile::remove(backupPngPath);
 
     QProcess wrestool;
-    if (!runProcess(wrestool, u"wrestool"_s, {u"-t"_s, u"14"_s, u"-x"_s, exePath}))
-        return {};
-
-    const QByteArray icoData = wrestool.readAllStandardOutput();
-    if (icoData.isEmpty()) {
-        return {};
-    }
-
-    // Security: limit icon data size (10MB)
-    if (icoData.size() > 10 * 1024 * 1024) {
+    constexpr qint64 maxIconBytes = 10 * 1024 * 1024;
+    QByteArray icoData;
+    if (!runProcessWithBoundedOutput(wrestool, u"wrestool"_s, {u"-t"_s, u"14"_s, u"-x"_s, exePath}, &icoData,
+                                     maxIconBytes) ||
+        icoData.isEmpty()) {
         return {};
     }
 

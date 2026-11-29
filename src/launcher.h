@@ -8,7 +8,6 @@
 
 #include <QObject>
 #include <QObjectBindableProperty>
-#include <QQmlEngine>
 #include <QMap>
 #include <QStringList>
 #include <QUuid>
@@ -17,8 +16,6 @@
 
 class Launcher : public QObject {
     Q_OBJECT
-    QML_NAMED_ELEMENT(Backend)
-    QML_SINGLETON
     Q_PROPERTY(GameModel *gameModel READ gameModel CONSTANT)
     Q_PROPERTY(QStringList protonBuilds READ protonBuilds BINDABLE bindableProtonBuilds NOTIFY protonBuildsChanged)
     Q_PROPERTY(QString defaultProton READ defaultProton BINDABLE bindableDefaultProton NOTIFY defaultProtonChanged)
@@ -30,17 +27,6 @@ class Launcher : public QObject {
 public:
     explicit Launcher(QObject *parent = nullptr);
     ~Launcher() override;
-
-    static Launcher &instance() {
-        static Launcher inst;
-        return inst;
-    }
-
-    static Launcher *create(QQmlEngine *, QJSEngine *) {
-        auto *inst = &instance();
-        QQmlEngine::setObjectOwnership(inst, QQmlEngine::CppOwnership);
-        return inst;
-    }
 
     GameModel *gameModel();
     QStringList protonBuilds() const;
@@ -68,8 +54,9 @@ public:
     Q_INVOKABLE bool launchGame(const QString &gameId);
     Q_INVOKABLE bool stopGame(const QString &gameId);
     Q_INVOKABLE void fetchGameArtwork(const QString &gameId, const QString &oneTimeApiKey);
-    Q_INVOKABLE void fetchGridArtwork(const QString &gameName, const QString &oneTimeApiKey);
-    Q_INVOKABLE void fetchIconArtwork(const QString &gameName, const QString &oneTimeApiKey);
+    /** Returns a request id used to correlate the resulting preview signal. */
+    Q_INVOKABLE QString fetchGridArtwork(const QString &gameName, const QString &oneTimeApiKey);
+    Q_INVOKABLE QString fetchIconArtwork(const QString &gameName, const QString &oneTimeApiKey);
     Q_INVOKABLE bool keyringAvailable() const;
     Q_INVOKABLE bool hasSavedApiKey() const;
     Q_INVOKABLE bool saveSettings(const QVariantMap &settings);
@@ -84,10 +71,10 @@ Q_SIGNALS:
     void defaultLaunchArgsChanged();
     void defaultWrapperCommandChanged();
     void toastMessage(const QString &message);
-    void gridPreviewReady(const QString &gameName, const QString &path);
-    void iconPreviewReady(const QString &gameName, const QString &path);
-    void gridPreviewFailed(const QString &gameName, const QString &error);
-    void iconPreviewFailed(const QString &gameName, const QString &error);
+    void gridPreviewReady(const QString &requestId, const QString &gameName, const QString &path);
+    void iconPreviewReady(const QString &requestId, const QString &gameName, const QString &path);
+    void gridPreviewFailed(const QString &requestId, const QString &gameName, const QString &error);
+    void iconPreviewFailed(const QString &requestId, const QString &gameName, const QString &error);
     void gameLaunchFailed(const QString &gameId, const QString &reason);
     void installerStarted();
     void installerFinished(bool success, const QString &message);

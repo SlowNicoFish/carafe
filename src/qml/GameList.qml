@@ -33,12 +33,12 @@ Item {
 
         Keys.onReturnPressed: {
             const item = currentItem as GameListItem;
-            if (item)
+            if (item && !item.isRunning)
                 root.launchRequested(item.gameId);
         }
         Keys.onEnterPressed: {
             const item = currentItem as GameListItem;
-            if (item)
+            if (item && !item.isRunning)
                 root.launchRequested(item.gameId);
         }
 

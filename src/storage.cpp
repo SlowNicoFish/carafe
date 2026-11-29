@@ -21,10 +21,10 @@ QString Storage::libraryPath() {
 
 // Renames a corrupt library file out of the way so the next save cannot
 // silently destroy whatever data it still contained.
-void Storage::quarantineLibrary() const {
+bool Storage::quarantineLibrary() const {
     const QString path = libraryPath();
     if (!QFile::exists(path))
-        return;
+        return true;
 
     const QString timestamp = QDateTime::currentDateTime().toString(u"yyyyMMdd-HHmmss-zzz"_s);
     QString backup = path + u".corrupt-%1"_s.arg(timestamp);
@@ -33,10 +33,19 @@ void Storage::quarantineLibrary() const {
     while (QFile::exists(backup))
         backup = u"%1-%2"_s.arg(base).arg(suffix++);
 
-    if (QFile::rename(path, backup))
+    if (QFile::rename(path, backup)) {
         qWarning() << "Quarantined corrupt library file to" << backup;
-    else
-        qWarning() << "Could not quarantine corrupt library file:" << path;
+        return true;
+    }
+
+    // Cross-device or locked files can still be copied out of harm's way.
+    if (QFile::copy(path, backup)) {
+        qWarning() << "Copied corrupt library file to" << backup;
+        return true;
+    }
+
+    qWarning() << "Could not quarantine corrupt library file:" << path;
+    return false;
 }
 
 void Storage::quarantineInvalidRecords(const QJsonArray &records) const {
@@ -76,24 +85,33 @@ QList<Game> Storage::loadLibrary() const {
     const QString path = libraryPath();
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) {
-        if (QFile::exists(path))
+        if (QFile::exists(path)) {
             qWarning() << "Could not open library file:" << path << f.errorString();
+            m_loadFailed = true;
+        }
         return {};
     }
 
     const QByteArray raw = f.readAll();
+    if (f.error() != QFileDevice::NoError) {
+        qWarning() << "Could not read library file:" << path << f.errorString();
+        m_loadFailed = true;
+        return {};
+    }
+
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(raw, &parseError);
     if (parseError.error != QJsonParseError::NoError) {
         qWarning() << "Failed to parse library file:" << parseError.errorString();
-        quarantineLibrary();
+        m_loadFailed = !quarantineLibrary();
         return {};
     }
     if (!doc.isArray()) {
         qWarning() << "Library file does not contain a JSON array.";
-        quarantineLibrary();
+        m_loadFailed = !quarantineLibrary();
         return {};
     }
+    m_loadFailed = false;
 
     QList<Game> games;
     QSet<QUuid> ids;
@@ -117,6 +135,11 @@ QList<Game> Storage::loadLibrary() const {
 }
 
 bool Storage::saveLibrary(const QList<Game> &games) const {
+    if (m_loadFailed) {
+        qWarning() << "Refusing to overwrite a library that could not be quarantined.";
+        return false;
+    }
+
     const QString path = libraryPath();
     if (!QDir().mkpath(QFileInfo(path).absolutePath()))
         return false;

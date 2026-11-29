@@ -7,5 +7,5 @@ Type=Application
 StartupNotify=true
 StartupWMClass=carafe
 Icon=io.marlonn.carafe
-Categories=Game;Launcher;
+Categories=Game;
 Keywords=Game;Launcher;Proton;UMU;Steam;

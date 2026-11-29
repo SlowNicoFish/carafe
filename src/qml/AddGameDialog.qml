@@ -16,6 +16,9 @@ Kirigami.Dialog {
     property string _installerPrefixPath: ""
     property string _installedPrefixPath: ""
     property bool _fetchingArtwork: false
+    property bool _installerRunning: false
+    property string _gridRequestId: ""
+    property string _iconRequestId: ""
     property string _pendingFetchTitle: ""
     property bool _gridArtworkDone: false
     property bool _iconArtworkDone: false
@@ -33,6 +36,11 @@ Kirigami.Dialog {
         _installerPrefixPath = "";
         _installedPrefixPath = "";
         _fetchingArtwork = false;
+        _installerRunning = false;
+        _gridArtworkDone = false;
+        _iconArtworkDone = false;
+        _gridRequestId = "";
+        _iconRequestId = "";
         _pendingFetchTitle = "";
         _previewGridPath = "";
         _previewIconPath = "";
@@ -81,7 +89,7 @@ Kirigami.Dialog {
                     onClicked: {
                         const title = titleField.text.trim();
                         dialog._pendingFetchTitle = title;
-                        steamGridKeyDialog.openForRequest();
+                        steamGridKeyDialog.openForRequest("");
                     }
                 }
             }
@@ -193,14 +201,14 @@ Kirigami.Dialog {
                     id: installBtn
                     text: "Run Installer…"
                     icon.name: "media-playback-start"
-                    enabled: titleField.text.trim().length > 0 && protonCombo.currentIndex >= 0
+                    enabled: !dialog._installerRunning && titleField.text.trim().length > 0 && protonCombo.currentIndex >= 0
                     onClicked: {
                         filePicker.chooseFile("Select game installer", ["Installers (*.exe *.msi)", "All Files (*)"], "", path => {
                             if (path.length === 0)
                                 return;
                             installStatus.text = "Running installer…";
                             installStatus.color = Kirigami.Theme.textColor;
-                            installBtn.enabled = false;
+                            dialog._installerRunning = true;
                             dialog._installerPrefixPath = prefixField.text.trim();
                             dialog._installedPrefixPath = "";
                             Backend.runInstaller(path, prefixField.text, protonCombo.currentIndex >= 0 ? protonCombo.currentText : "");
@@ -255,43 +263,43 @@ Kirigami.Dialog {
 
     SteamGridKeyDialog {
         id: steamGridKeyDialog
-        onKeyAccepted: apiKey => {
+        onKeyAccepted: (apiKey, requestContext) => {
             dialog._gridArtworkDone = false;
             dialog._iconArtworkDone = false;
             dialog._previewGridPath = "";
             dialog._previewIconPath = "";
             dialog._fetchingArtwork = true;
-            Backend.fetchGridArtwork(dialog._pendingFetchTitle, apiKey);
-            Backend.fetchIconArtwork(dialog._pendingFetchTitle, apiKey);
+            dialog._gridRequestId = Backend.fetchGridArtwork(dialog._pendingFetchTitle, apiKey);
+            dialog._iconRequestId = Backend.fetchIconArtwork(dialog._pendingFetchTitle, apiKey);
         }
     }
 
     Connections {
         target: Backend
-        function onGridPreviewReady(gameName, path) {
-            if (gameName === dialog._pendingFetchTitle) {
+        function onGridPreviewReady(requestId, gameName, path) {
+            if (requestId === dialog._gridRequestId) {
                 dialog._gridArtworkDone = true;
                 dialog._previewGridPath = path;
                 dialog._fetchingArtwork = !dialog._gridArtworkDone || !dialog._iconArtworkDone;
             }
         }
-        function onIconPreviewReady(gameName, path) {
-            if (gameName === dialog._pendingFetchTitle) {
+        function onIconPreviewReady(requestId, gameName, path) {
+            if (requestId === dialog._iconRequestId) {
                 dialog._iconArtworkDone = true;
                 dialog._previewIconPath = path;
                 dialog._fetchingArtwork = !dialog._gridArtworkDone || !dialog._iconArtworkDone;
             }
         }
-        function onGridPreviewFailed(gameName, error) {
-            if (gameName === dialog._pendingFetchTitle) {
+        function onGridPreviewFailed(requestId, gameName, error) {
+            if (requestId === dialog._gridRequestId) {
                 dialog._gridArtworkDone = true;
                 dialog._fetchingArtwork = !dialog._gridArtworkDone || !dialog._iconArtworkDone;
                 validationMessage.text = error;
                 validationMessage.visible = true;
             }
         }
-        function onIconPreviewFailed(gameName, error) {
-            if (gameName === dialog._pendingFetchTitle) {
+        function onIconPreviewFailed(requestId, gameName, error) {
+            if (requestId === dialog._iconRequestId) {
                 dialog._iconArtworkDone = true;
                 dialog._fetchingArtwork = !dialog._gridArtworkDone || !dialog._iconArtworkDone;
                 validationMessage.text = error;
@@ -301,10 +309,10 @@ Kirigami.Dialog {
         function onInstallerStarted() {
             installStatus.text = "Running installer…";
             installStatus.color = Kirigami.Theme.textColor;
-            installBtn.enabled = false;
+            dialog._installerRunning = true;
         }
         function onInstallerFinished(success, message) {
-            installBtn.enabled = titleField.text.trim().length > 0 && protonCombo.currentIndex >= 0;
+            dialog._installerRunning = false;
             installStatus.text = message;
             installStatus.color = success ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.negativeTextColor;
             dialog._installedPrefixPath = success ? dialog._installerPrefixPath : "";

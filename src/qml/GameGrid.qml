@@ -15,8 +15,8 @@ Item {
 
     readonly property int targetCardWidth: 220
     readonly property int columns: Math.max(1, Math.floor(width / targetCardWidth))
-    readonly property int cellW: Math.floor(width / columns)
-    readonly property int cellH: Math.round(cellW * 1.5)
+    readonly property int cellW: Math.max(1, Math.floor(width / columns))
+    readonly property int cellH: Math.max(1, Math.round(cellW * 1.5))
 
     Kirigami.PlaceholderMessage {
         anchors.centerIn: parent
@@ -39,20 +39,20 @@ Item {
 
         Keys.onReturnPressed: {
             const card = currentItem as GameCard;
-            if (card)
+            if (card && !card.isRunning)
                 root.launchRequested(card.gameId);
         }
         Keys.onEnterPressed: {
             const card = currentItem as GameCard;
-            if (card)
+            if (card && !card.isRunning)
                 root.launchRequested(card.gameId);
         }
 
         QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
 
         delegate: GameCard {
-            width: root.cellW - Kirigami.Units.largeSpacing
-            height: root.cellH - Kirigami.Units.largeSpacing
+            width: Math.max(1, root.cellW - Kirigami.Units.largeSpacing)
+            height: Math.max(1, root.cellH - Kirigami.Units.largeSpacing)
             gameId: model.gameId
             title: model.title
             iconSource: {

@@ -11,6 +11,7 @@ struct ProtonBuild {
 
 class ProtonDetector {
 public:
-    static QList<ProtonBuild> discoverBuilds();
+    /** Discovers Proton builds. Pass explicit roots to override the defaults. */
+    static QList<ProtonBuild> discoverBuilds(const QStringList &searchDirs = {});
     static QStringList buildNames(const QList<ProtonBuild> &builds);
 };

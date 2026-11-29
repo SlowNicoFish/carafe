@@ -10,6 +10,40 @@
 
 using namespace Qt::Literals::StringLiterals;
 
+namespace {
+
+class EnvGuard {
+public:
+    EnvGuard(const char *name, const QString &value)
+        : m_name(name)
+        , m_had(qEnvironmentVariableIsSet(name))
+        , m_old(qgetenv(name)) {
+        qputenv(name, value.toUtf8());
+    }
+
+    ~EnvGuard() {
+        if (m_had)
+            qputenv(m_name, m_old);
+        else
+            qunsetenv(m_name);
+    }
+
+private:
+    const char *m_name;
+    bool m_had;
+    QByteArray m_old;
+};
+
+bool writeScript(const QString &path, const QByteArray &body) {
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(body) < 0)
+        return false;
+    file.close();
+    return file.setPermissions(file.permissions() | QFileDevice::ExeOwner);
+}
+
+} // namespace
+
 class GameLibraryTest : public QObject {
     Q_OBJECT
 
@@ -23,6 +57,8 @@ private Q_SLOTS:
     void importsImageSuccessfully();
     void rejectsIconDirectoryCreationFailure();
     void preservesIconAndCleansStaleFilesOnFailure();
+    void extractsAndPromotesIconOnSuccess();
+    void ignoresUnavailableProtonVersionOnLoad();
 
 private:
     QString libraryPath() const;
@@ -40,12 +76,19 @@ void GameLibraryTest::init() {
 }
 
 void GameLibraryTest::usesManagedPrefixRoot() {
-    QVERIFY(GameLibrary{}.suggestPrefix(u"My Game"_s).startsWith(QDir::homePath() + u"/Carafe/prefixes/my_game"_s));
+    const QString root = QDir::homePath() + u"/Carafe/prefixes"_s;
+    QVERIFY(QDir().mkpath(root + u"/my_game"_s));
+
+    QCOMPARE(GameLibrary{}.suggestPrefix(u"My Game"_s), root + u"/my_game_2"_s);
+    QCOMPARE(GameLibrary{}.suggestPrefix(u"!!!"_s), root + u"/game"_s);
+    QCOMPARE(GameLibrary{}.suggestPrefix(u"A/B:C"_s), root + u"/a_b_c"_s);
 }
 
 void GameLibraryTest::updatesAndPersistsGame() {
+    QTemporaryDir exeDir;
+    QVERIFY(exeDir.isValid());
     GameLibrary library;
-    const Game original = Game::create(u"Original"_s, u"/tmp/original.exe"_s, u"/tmp/prefix"_s);
+    const Game original = Game::create(u"Original"_s, exeDir.filePath(u"original.exe"_s), u"/tmp/prefix"_s);
     QVERIFY(library.addGame(original));
 
     Game updated = original;
@@ -66,8 +109,10 @@ void GameLibraryTest::updatesAndPersistsGame() {
 }
 
 void GameLibraryTest::rejectsInvalidUpdate() {
+    QTemporaryDir exeDir;
+    QVERIFY(exeDir.isValid());
     GameLibrary library;
-    const Game original = Game::create(u"Original"_s, u"/tmp/original.exe"_s, u"/tmp/prefix"_s);
+    const Game original = Game::create(u"Original"_s, exeDir.filePath(u"original.exe"_s), u"/tmp/prefix"_s);
     QVERIFY(library.addGame(original));
 
     Game invalid = original;
@@ -78,13 +123,18 @@ void GameLibraryTest::rejectsInvalidUpdate() {
 }
 
 void GameLibraryTest::rejectsRemovingGameWithUnmanagedPrefix() {
+    QTemporaryDir prefix;
+    QTemporaryDir exeDir;
+    QVERIFY(prefix.isValid());
+    QVERIFY(exeDir.isValid());
+
     GameLibrary library;
-    const Game game = Game::create(u"Unmanaged prefix"_s, u"/tmp/game.exe"_s, u"/tmp/prefix"_s);
+    const Game game = Game::create(u"Unmanaged prefix"_s, exeDir.filePath(u"game.exe"_s), prefix.path());
     QVERIFY(library.addGame(game));
 
     QVERIFY(!library.removeGame(game.id, true));
     QVERIFY(library.model()->gameById(game.id).isValid());
-    QVERIFY(!library.lastError().isEmpty());
+    QVERIFY(library.lastError().contains(u"Only prefixes inside"_s));
 
     Storage storage;
     QCOMPARE(storage.loadLibrary().size(), 1);
@@ -139,29 +189,23 @@ void GameLibraryTest::rejectsIconDirectoryCreationFailure() {
 
 void GameLibraryTest::preservesIconAndCleansStaleFilesOnFailure() {
     QTemporaryDir executableDirectory;
+    QTemporaryDir toolDirectory;
     QVERIFY(executableDirectory.isValid());
+    QVERIFY(toolDirectory.isValid());
     QFile executable(executableDirectory.filePath(u"game.exe"_s));
     QVERIFY(executable.open(QIODevice::WriteOnly));
     executable.close();
 
-    QTemporaryDir toolDirectory;
-    QVERIFY(toolDirectory.isValid());
-    const QString wrestoolPath = toolDirectory.filePath(u"wrestool"_s);
-    QFile wrestool(wrestoolPath);
-    QVERIFY(wrestool.open(QIODevice::WriteOnly));
-    QVERIFY(wrestool.write("#!/bin/sh\nexit 1\n") > 0);
-    wrestool.close();
-    QVERIFY(wrestool.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-
-    const QByteArray previousPath = qgetenv("PATH");
-    qputenv("PATH", (toolDirectory.path() + u":"_s + QString::fromLocal8Bit(previousPath)).toLocal8Bit());
+    QVERIFY(writeScript(toolDirectory.filePath(u"wrestool"_s), "#!/bin/sh\nexit 1\n"));
+    EnvGuard pathEnv("PATH", toolDirectory.path() + u":"_s + QString::fromLocal8Bit(qgetenv("PATH")));
 
     const QUuid gameId = QUuid::createUuid();
     const QString iconDirectory =
         QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/carafe/icons"_s;
     QVERIFY(QDir().mkpath(iconDirectory));
-    const QString finalPath = u"%1/%2.png"_s.arg(iconDirectory, gameId.toString(QUuid::WithoutBraces));
-    const QString stalePath = u"%1/%2_tmp_256.png"_s.arg(iconDirectory, gameId.toString(QUuid::WithoutBraces));
+    const QString id = gameId.toString(QUuid::WithoutBraces);
+    const QString finalPath = u"%1/%2.png"_s.arg(iconDirectory, id);
+    const QString stalePath = u"%1/%2_tmp_256.png"_s.arg(iconDirectory, id);
 
     QFile finalIcon(finalPath);
     QVERIFY(finalIcon.open(QIODevice::WriteOnly));
@@ -176,9 +220,55 @@ void GameLibraryTest::preservesIconAndCleansStaleFilesOnFailure() {
     QFile preserved(finalPath);
     QVERIFY(preserved.open(QIODevice::ReadOnly));
     QCOMPARE(preserved.readAll(), QByteArray("existing"));
-    QVERIFY(!QFileInfo::exists(stalePath));
+    QVERIFY(QDir(iconDirectory).entryList({id + u"_tmp*"_s}, QDir::Files).isEmpty());
+}
 
-    qputenv("PATH", previousPath);
+void GameLibraryTest::extractsAndPromotesIconOnSuccess() {
+    QTemporaryDir executableDirectory;
+    QTemporaryDir toolDirectory;
+    QVERIFY(executableDirectory.isValid());
+    QVERIFY(toolDirectory.isValid());
+    QFile executable(executableDirectory.filePath(u"game.exe"_s));
+    QVERIFY(executable.open(QIODevice::WriteOnly));
+    executable.close();
+
+    QVERIFY(writeScript(toolDirectory.filePath(u"wrestool"_s), "#!/bin/sh\nprintf 'fake ico'\n"));
+    QVERIFY(writeScript(toolDirectory.filePath(u"icotool"_s),
+                        "#!/bin/sh\nbase=${2%.ico}\nprintf 'converted' > \"${base}_256.png\"\n"));
+    EnvGuard pathEnv("PATH", toolDirectory.path() + u":"_s + QString::fromLocal8Bit(qgetenv("PATH")));
+
+    const QUuid gameId = QUuid::createUuid();
+    const QString iconDirectory =
+        QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/carafe/icons"_s;
+    const QString id = gameId.toString(QUuid::WithoutBraces);
+    const QString stalePath = u"%1/%2_tmp_999.png"_s.arg(iconDirectory, id);
+    QVERIFY(QDir().mkpath(iconDirectory));
+    QFile stale(stalePath);
+    QVERIFY(stale.open(QIODevice::WriteOnly));
+    stale.close();
+
+    QCOMPARE(IcoExtract::extractIcon(gameId, executable.fileName()), iconDirectory + u"/"_s + id + u".png"_s);
+
+    QFile promoted(iconDirectory + u"/"_s + id + u".png"_s);
+    QVERIFY(promoted.open(QIODevice::ReadOnly));
+    QCOMPARE(promoted.readAll(), QByteArray("converted"));
+    QVERIFY(QDir(iconDirectory).entryList({id + u"_tmp*"_s}, QDir::Files).isEmpty());
+}
+
+void GameLibraryTest::ignoresUnavailableProtonVersionOnLoad() {
+    Game game = Game::create(u"Game"_s, u"/tmp/game.exe"_s, u"/tmp/prefix"_s);
+    game.protonVersion = u"GE-Proton"_s;
+    Storage storage;
+    QVERIFY(storage.saveLibrary({game}));
+
+    GameLibrary library;
+    library.load(u"Default-Proton"_s, [](const QString &) { return QString{}; });
+    QCOMPARE(library.model()->games().size(), 1);
+
+    Game updated = library.model()->games().first();
+    updated.title = u"Updated"_s;
+    QVERIFY(library.updateGame(updated));
+    QCOMPARE(library.model()->games().first().protonVersion, u"GE-Proton"_s);
 }
 
 QTEST_MAIN(GameLibraryTest)

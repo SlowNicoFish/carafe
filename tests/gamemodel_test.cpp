@@ -12,7 +12,8 @@ private Q_SLOTS:
     void exposesGameRoles();
     void updatesRunningState();
     void ignoresUnchangedRunningState();
-    void resetsRunningStateWithGames();
+    void preservesRunningStateForGamesThatStillExist();
+    void clearsRunningStateForRemovedGames();
 };
 
 void GameModelTest::exposesGameRoles() {
@@ -58,7 +59,7 @@ void GameModelTest::ignoresUnchangedRunningState() {
     QCOMPARE(changedSpy.count(), 1);
 }
 
-void GameModelTest::resetsRunningStateWithGames() {
+void GameModelTest::preservesRunningStateForGamesThatStillExist() {
     GameModel model;
     const Game game = Game::create(u"Test Game"_s, u"/tmp/test.exe"_s, u"/tmp/prefix"_s);
     model.setGames({game});
@@ -66,6 +67,19 @@ void GameModelTest::resetsRunningStateWithGames() {
 
     model.setGames({game});
 
+    QCOMPARE(model.data(model.index(0, 0), GameModel::IsRunningRole).toBool(), true);
+}
+
+void GameModelTest::clearsRunningStateForRemovedGames() {
+    GameModel model;
+    const Game game = Game::create(u"Test Game"_s, u"/tmp/test.exe"_s, u"/tmp/prefix"_s);
+    model.setGames({game});
+    model.setRunning(game.id, true);
+
+    model.setGames({});
+
+    QCOMPARE(model.rowCount(), 0);
+    model.setGames({game});
     QCOMPARE(model.data(model.index(0, 0), GameModel::IsRunningRole).toBool(), false);
 }
 

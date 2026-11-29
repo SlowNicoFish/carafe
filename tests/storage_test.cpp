@@ -8,6 +8,9 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <QTest>
+#ifdef Q_OS_UNIX
+#include <unistd.h>
+#endif
 using namespace Qt::Literals::StringLiterals;
 
 class StorageTest : public QObject {
@@ -18,6 +21,7 @@ private Q_SLOTS:
     void invalidRecordsAreQuarantined();
     void laterInvalidRecordsDoNotReplaceEarlierBackup();
     void corruptLibraryIsQuarantined();
+    void refusesToOverwriteWhenQuarantineFails();
 };
 
 void StorageTest::savesAndLoadsLibrary() {
@@ -141,6 +145,37 @@ void StorageTest::corruptLibraryIsQuarantined() {
     QFile backup(directory + u"/"_s + quarantined.first());
     QVERIFY(backup.open(QIODevice::ReadOnly));
     QCOMPARE(backup.readAll(), corruptData);
+}
+
+void StorageTest::refusesToOverwriteWhenQuarantineFails() {
+#ifdef Q_OS_UNIX
+    if (geteuid() == 0)
+        QSKIP("Permission checks do not apply to root");
+
+    QStandardPaths::setTestModeEnabled(true);
+    const QString directory = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/carafe"_s;
+    QDir(directory).removeRecursively();
+    QVERIFY(QDir().mkpath(directory));
+
+    const QString libraryPath = directory + u"/library.json"_s;
+    const QByteArray corruptData = "{ not valid json";
+    QFile library(libraryPath);
+    QVERIFY(library.open(QIODevice::WriteOnly));
+    QCOMPARE(library.write(corruptData), corruptData.size());
+    library.close();
+
+    QVERIFY(QFile::setPermissions(directory, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+    Storage storage;
+    QVERIFY(storage.loadLibrary().isEmpty());
+    QFile::setPermissions(directory, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+
+    QVERIFY(!storage.saveLibrary({}));
+    QFile preserved(libraryPath);
+    QVERIFY(preserved.open(QIODevice::ReadOnly));
+    QCOMPARE(preserved.readAll(), corruptData);
+#else
+    QSKIP("Requires Unix permissions");
+#endif
 }
 
 QTEST_MAIN(StorageTest)

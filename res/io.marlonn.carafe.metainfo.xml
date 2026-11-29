@@ -114,7 +114,6 @@
   </releases>
   <categories>
     <category>Game</category>
-    <category>Launcher</category>
   </categories>
   <requires>
     <display_length compare="ge">360</display_length>

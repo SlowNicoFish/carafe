@@ -20,10 +20,14 @@ def git_log(revision: str) -> list[str]:
 
 
 def main() -> int:
+    if len(sys.argv) != 4:
+        print("Usage: bump.py VERSION DATE LAST_TAG", file=sys.stderr)
+        return 1
+
     version, today, last_tag = sys.argv[1:]
     changelog_path = Path("CHANGELOG.md")
     metainfo_path = Path("res/io.marlonn.carafe.metainfo.xml")
-    text = changelog_path.read_text()
+    text = changelog_path.read_text(encoding="utf-8")
 
     match = re.search(r"^## \[Unreleased\]\s*$", text, re.MULTILINE)
     if not match:
@@ -82,17 +86,6 @@ def main() -> int:
             )
         release_body = "\n\n".join(sections)
 
-    text = text[:body_start] + "\n" + text[body_end:]
-    release_heading = f"## [{version}] - {today}"
-    insert_at = re.search(r"^## ", text[body_start:], re.MULTILINE)
-    pos = body_start + insert_at.start() if insert_at else len(text)
-    text = (
-        text[:pos].rstrip()
-        + f"\n\n{release_heading}\n\n{release_body}\n\n"
-        + text[pos:].lstrip()
-    )
-    changelog_path.write_text(text)
-
     notes = []
     for line in release_body.splitlines():
         if line.startswith("- ") and line[2:].strip():
@@ -103,24 +96,39 @@ def main() -> int:
         print("Error: generated release notes are empty", file=sys.stderr)
         return 1
 
-    xml = metainfo_path.read_text()
-    desc = "    <description>\n" + "".join(
-        f"      <p>{note}</p>\n" for note in notes
-    ) + "    </description>"
-    pattern = rf'(<release version="{re.escape(version)}"[^>]*>)\s*<description>.*?</description>'
-    if re.search(pattern, xml, flags=re.DOTALL):
+    xml = metainfo_path.read_text(encoding="utf-8")
+    pattern = rf'<release\s+version="{re.escape(version)}"'
+    if re.search(pattern, xml):
         print(f"Error: metainfo already contains version {version}", file=sys.stderr)
         return 1
-    entry = (
-        f'  <release version="{version}" date="{today}">\n'
-        f"{desc}\n"
-        "  </release>\n"
-    )
     if "<releases>" not in xml:
         print("Error: metainfo.xml has no <releases> element", file=sys.stderr)
         return 1
-    xml = xml.replace("<releases>", "<releases>\n" + entry, 1)
-    metainfo_path.write_text(xml)
+
+    # Everything is validated. Only now mutate the files on disk.
+    new_text = text[:body_start] + "\n" + text[body_end:]
+    release_heading = f"## [{version}] - {today}"
+    insert_at = re.search(r"^## ", new_text[body_start:], re.MULTILINE)
+    pos = body_start + insert_at.start() if insert_at else len(new_text)
+    new_text = (
+        new_text[:pos].rstrip()
+        + f"\n\n{release_heading}\n\n{release_body}\n\n"
+        + new_text[pos:].lstrip()
+    )
+
+    desc = "    <description>\n" + "".join(
+        f"      <p>{note}</p>\n" for note in notes
+    ) + "    </description>"
+    entry = (
+        f'  <release version="{html.escape(version, quote=True)}" '
+        f'date="{html.escape(today, quote=True)}">\n'
+        f"{desc}\n"
+        "  </release>\n"
+    )
+    new_xml = xml.replace("<releases>", "<releases>\n" + entry, 1)
+
+    changelog_path.write_text(new_text, encoding="utf-8")
+    metainfo_path.write_text(new_xml, encoding="utf-8")
     return 0
 
 

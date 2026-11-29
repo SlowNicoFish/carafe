@@ -8,7 +8,7 @@ Kirigami.Dialog {
     title: "Settings"
     padding: Kirigami.Units.largeSpacing
     property bool savedApiKeyAvailable: false
-    property string savedKeyMask: "saved-key-mask"
+    property bool apiKeyUnchanged: false
 
     onClosed: apiKeyField.clear()
 
@@ -16,7 +16,8 @@ Kirigami.Dialog {
         Backend.reloadProtonBuilds();
         defaultProtonCombo.currentIndex = defaultProtonCombo.find(Backend.defaultProton ?? "");
         savedApiKeyAvailable = Backend.hasSavedApiKey();
-        apiKeyField.text = savedApiKeyAvailable ? savedKeyMask : "";
+        apiKeyUnchanged = savedApiKeyAvailable;
+        apiKeyField.text = savedApiKeyAvailable ? "••••••••" : "";
         defaultArgsField.text = Backend.defaultLaunchArgs ?? "";
         defaultWrapperField.text = Backend.defaultWrapperCommand ?? "";
     }
@@ -28,7 +29,7 @@ Kirigami.Dialog {
             onTriggered: {
                 if (Backend.saveSettings({
                     defaultProton: defaultProtonCombo.currentIndex >= 0 ? defaultProtonCombo.currentText : (Backend.defaultProton ?? ""),
-                    steamgridApiKey: apiKeyField.text === dialog.savedKeyMask ? "" : apiKeyField.text,
+                    steamgridApiKey: dialog.apiKeyUnchanged ? "" : apiKeyField.text,
                     removeSteamgridApiKey: dialog.savedApiKeyAvailable && apiKeyField.text.length === 0,
                     defaultLaunchArgs: defaultArgsField.text,
                     defaultWrapperCommand: defaultWrapperField.text
@@ -74,8 +75,9 @@ Kirigami.Dialog {
             echoMode: TextInput.Password
             passwordMaskDelay: 0
             visible: Backend.keyringAvailable()
+            onTextEdited: dialog.apiKeyUnchanged = false
             onActiveFocusChanged: {
-                if (activeFocus && text === dialog.savedKeyMask)
+                if (activeFocus && dialog.apiKeyUnchanged)
                     selectAll();
             }
         }

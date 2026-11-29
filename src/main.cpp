@@ -32,11 +32,13 @@ int main(int argc, char *argv[]) {
     aboutData.addAuthor(QStringLiteral("SlowNicoFish"));
     KAboutData::setApplicationData(aboutData);
 
-    auto &launcher = Launcher::instance();
+    // Declared after app so it is torn down while QGuiApplication is still alive.
+    Launcher launcher;
     launcher.reloadProtonBuilds();
 
     QQmlApplicationEngine engine;
-    qmlRegisterSingletonType("org.kde.carafe", 1, 0, "About", [](QQmlEngine *qmlEngine, QJSEngine *) -> QJSValue {
+    qmlRegisterSingletonInstance("io.marlonn.carafe", 1, 0, "Backend", &launcher);
+    qmlRegisterSingletonType("io.marlonn.carafe", 1, 0, "About", [](QQmlEngine *qmlEngine, QJSEngine *) -> QJSValue {
         return qmlEngine->toScriptValue(KAboutData::applicationData());
     });
     engine.loadFromModule(u"io.marlonn.carafe"_s, u"Main"_s);
