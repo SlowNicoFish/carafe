@@ -1,5 +1,7 @@
 # Carafe
 
+[![AUR package](https://img.shields.io/aur/version/carafe)](https://aur.archlinux.org/packages/carafe)
+
 A KDE Plasma-native game launcher for Windows games via Proton/UMU. Built with Qt 6.6+ and Kirigami.
 
 <table>
