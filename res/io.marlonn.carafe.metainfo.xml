@@ -23,6 +23,15 @@
   </branding>
   <launchable type="desktop-id">io.marlonn.carafe.desktop</launchable>
   <releases>
+  <release version="0.2.3" date="2026-11-29">
+    <description>
+      <p>Prefer Qt&#x27;s XDG Desktop Portal platform theme for integrated file dialogs.</p>
+      <p>Store application settings in ~/.config/carafe/settings.json and UI preferences in ~/.config/carafe/carafe.conf.</p>
+      <p>Harden launch and artwork handling with bounded process output, safer process cleanup, trusted SteamGridDB downloads, and transactional API-key changes.</p>
+      <p>Add regression coverage for launch arguments, Proton discovery, artwork validation, and release scripts.</p>
+    </description>
+  </release>
+
   <release version="0.2.2" date="2026-11-28">
     <description>
       <p>Store Wine prefixes under ~/Carafe/prefixes/.</p>
