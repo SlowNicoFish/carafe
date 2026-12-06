@@ -1,4 +1,5 @@
 #include "steamgrid.h"
+#include "app_paths.h"
 
 #include <QDir>
 #include <QFile>
@@ -89,7 +90,7 @@ QByteArray pngBytes() {
 }
 
 QString assetDirectory() {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/carafe/icons"_s;
+    return AppPaths::dataDirectory() + u"/icons"_s;
 }
 
 } // namespace
@@ -98,6 +99,8 @@ class SteamGridTest : public QObject {
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase();
+    void cleanupTestCase();
     void validatesAssetUrls_data();
     void validatesAssetUrls();
     void detectsImageFormats();
@@ -108,6 +111,16 @@ private Q_SLOTS:
     void rejectsImageContentTypeWithNonImageBytes();
     void rejectsOversizedImageResponse();
 };
+
+void SteamGridTest::initTestCase() {
+    QStandardPaths::setTestModeEnabled(true);
+    QDir(assetDirectory()).removeRecursively();
+    QVERIFY(QDir().mkpath(assetDirectory()));
+}
+
+void SteamGridTest::cleanupTestCase() {
+    QDir(assetDirectory()).removeRecursively();
+}
 
 void SteamGridTest::validatesAssetUrls_data() {
     QTest::addColumn<QString>("url");
@@ -148,7 +161,6 @@ void SteamGridTest::fetchesArtworkWithoutLeakingTheApiKey() {
     const QString path = assetDirectory() + u"/%1_grid.png"_s.arg(id.toString(QUuid::WithoutBraces));
     QFile::remove(path);
 
-    QSignalSpy errors(&grid, &SteamGrid::gridError);
     grid.fetchGrid(u"My Game"_s, id, u"secret-key"_s);
     QTRY_COMPARE_WITH_TIMEOUT(fetched.count(), 1, 3000);
 
@@ -164,7 +176,8 @@ void SteamGridTest::fetchesArtworkWithoutLeakingTheApiKey() {
     QFile saved(path);
     QVERIFY(saved.open(QIODevice::ReadOnly));
     QCOMPARE(saved.readAll(), pngBytes());
-    saved.remove();
+    saved.close();
+    QVERIFY(saved.remove());
 }
 
 void SteamGridTest::rejectsUnsafeAssetUrlsFromApiResponse_data() {
