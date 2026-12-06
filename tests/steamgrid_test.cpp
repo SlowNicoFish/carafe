@@ -114,6 +114,7 @@ void SteamGridTest::validatesAssetUrls_data() {
     QTest::addColumn<bool>("allowed");
 
     QTest::newRow("cdn https") << u"https://cdn.steamgriddb.com/a.png"_s << true;
+    QTest::newRow("cdn2 https") << u"https://cdn2.steamgriddb.com/a.png"_s << true;
     QTest::newRow("api https") << u"https://www.steamgriddb.com/a.png"_s << true;
     QTest::newRow("http") << u"http://cdn.steamgriddb.com/a.png"_s << false;
     QTest::newRow("local file") << u"file:///etc/passwd"_s << false;
@@ -138,7 +139,7 @@ void SteamGridTest::detectsImageFormats() {
 
 void SteamGridTest::fetchesArtworkWithoutLeakingTheApiKey() {
     FakeNetworkAccessManager nam;
-    nam.payloads = {searchResponse(), assetListResponse(u"https://cdn.steamgriddb.com/grid.png"_s), pngBytes()};
+    nam.payloads = {searchResponse(), assetListResponse(u"https://cdn2.steamgriddb.com/grid.png"_s), pngBytes()};
     nam.contentTypes = {u"application/json"_s, u"application/json"_s, u"image/png"_s};
 
     SteamGrid grid(&nam);

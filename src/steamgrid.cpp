@@ -16,6 +16,7 @@ using namespace Qt::Literals::StringLiterals;
 static constexpr auto API_BASE = "https://www.steamgriddb.com/api/v2";
 static const QString API_HOST = u"www.steamgriddb.com"_s;
 static const QString CDN_HOST = u"cdn.steamgriddb.com"_s;
+static const QString CDN2_HOST = u"cdn2.steamgriddb.com"_s;
 
 bool SteamGrid::isAllowedAssetUrl(const QUrl &url) {
     if (url.scheme() != u"https"_s)
@@ -23,7 +24,7 @@ bool SteamGrid::isAllowedAssetUrl(const QUrl &url) {
     const int port = url.port(-1);
     if ((port != -1 && port != 443) || !url.userInfo().isEmpty())
         return false;
-    return url.host() == API_HOST || url.host() == CDN_HOST;
+    return url.host() == API_HOST || url.host() == CDN_HOST || url.host() == CDN2_HOST;
 }
 
 QString SteamGrid::imageExtension(const QByteArray &data) {

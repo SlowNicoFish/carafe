@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Accept SteamGridDB's current `cdn2.steamgriddb.com` image host.
+
 ## [0.2.3] - 2026-11-29
 
 ### Changed
