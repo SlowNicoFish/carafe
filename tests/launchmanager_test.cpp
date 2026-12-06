@@ -46,6 +46,14 @@ bool writeScript(const QString &path, const QByteArray &body) {
     return file.setPermissions(file.permissions() | QFileDevice::ExeOwner);
 }
 
+bool requiresUnixShellFixtures() {
+#ifdef Q_OS_UNIX
+    return QFileInfo(u"/bin/sh"_s).isExecutable() && QFileInfo(u"/bin/sleep"_s).isExecutable();
+#else
+    return false;
+#endif
+}
+
 } // namespace
 
 class LaunchManagerTest : public QObject {
@@ -69,6 +77,9 @@ void LaunchManagerTest::parsesEmptyQuotedArguments() {
 }
 
 void LaunchManagerTest::hostWrapperReceivesUmuCommandAndArguments() {
+    if (!requiresUnixShellFixtures())
+        QSKIP("Requires /bin/sh");
+
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
 
@@ -134,6 +145,9 @@ void LaunchManagerTest::failedToStartReportsErrorAndClearsTracking() {
 }
 
 void LaunchManagerTest::stopTracksProcessUntilExit() {
+    if (!requiresUnixShellFixtures())
+        QSKIP("Requires /bin/sh");
+
     LaunchManager manager;
     LaunchManager::Spec spec;
     spec.gameUuid = QUuid::createUuid();
@@ -154,6 +168,9 @@ void LaunchManagerTest::stopTracksProcessUntilExit() {
 }
 
 void LaunchManagerTest::terminateAllClearsTrackingForMultipleProcesses() {
+    if (!requiresUnixShellFixtures())
+        QSKIP("Requires /bin/sh");
+
     LaunchManager manager;
     QList<QUuid> gameIds;
     int startedCount = 0;
@@ -174,6 +191,9 @@ void LaunchManagerTest::terminateAllClearsTrackingForMultipleProcesses() {
 }
 
 void LaunchManagerTest::passesOnlyConfiguredGameEnvironment() {
+    if (!requiresUnixShellFixtures())
+        QSKIP("Requires /bin/sh");
+
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
     const QString wrapperPath = directory.filePath(u"wrapper.sh"_s);
@@ -193,8 +213,10 @@ void LaunchManagerTest::passesOnlyConfiguredGameEnvironment() {
     spec.protonPath = u"/configured/proton"_s;
 
     LaunchManager manager;
-    manager.start(spec, [] {}, [](bool, const QString &) {});
+    int terminalCount = 0;
+    manager.start(spec, [] {}, [&terminalCount](bool, const QString &) { ++terminalCount; });
     QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(outputPath) && QFileInfo(outputPath).size() > 0, 3000);
+    QTRY_COMPARE_WITH_TIMEOUT(terminalCount, 1, 3000);
 
     QFile output(outputPath);
     QVERIFY(output.open(QIODevice::ReadOnly));
@@ -205,13 +227,17 @@ void LaunchManagerTest::passesOnlyConfiguredGameEnvironment() {
     spec.umuId.clear();
     spec.prefixPath.clear();
     spec.protonPath.clear();
-    manager.start(spec, [] {}, [](bool, const QString &) {});
+    manager.start(spec, [] {}, [&terminalCount](bool, const QString &) { ++terminalCount; });
     QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(outputPath) && QFileInfo(outputPath).size() > 0, 3000);
+    QTRY_COMPARE_WITH_TIMEOUT(terminalCount, 2, 3000);
     QVERIFY(output.open(QIODevice::ReadOnly));
     QCOMPARE(QString::fromUtf8(output.readLine()).trimmed(), u"unset|unset|unset"_s);
 }
 
 void LaunchManagerTest::reportsExitStatusToCallback() {
+    if (!requiresUnixShellFixtures())
+        QSKIP("Requires /bin/sh");
+
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
     const QString wrapperPath = directory.filePath(u"wrapper.sh"_s);
@@ -246,6 +272,9 @@ void LaunchManagerTest::reportsExitStatusToCallback() {
 }
 
 void LaunchManagerTest::terminateAllSuppressesTerminalCallbacks() {
+    if (!requiresUnixShellFixtures())
+        QSKIP("Requires /bin/sh");
+
     LaunchManager manager;
     LaunchManager::Spec spec;
     spec.gameUuid = QUuid::createUuid();
@@ -264,6 +293,9 @@ void LaunchManagerTest::terminateAllSuppressesTerminalCallbacks() {
 }
 
 void LaunchManagerTest::managerCanBeReusedAfterTerminateAll() {
+    if (!requiresUnixShellFixtures())
+        QSKIP("Requires /bin/sh");
+
     LaunchManager manager;
     LaunchManager::Spec first;
     first.gameUuid = QUuid::createUuid();
@@ -297,6 +329,9 @@ void LaunchManagerTest::managerCanBeReusedAfterTerminateAll() {
 }
 
 void LaunchManagerTest::stopTerminatesTheWholeProcessTree() {
+    if (!requiresUnixShellFixtures())
+        QSKIP("Requires /bin/sh and /bin/sleep");
+
 #ifdef Q_OS_UNIX
     QTemporaryDir directory;
     QVERIFY(directory.isValid());

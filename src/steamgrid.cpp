@@ -10,13 +10,16 @@
 #include <QNetworkRequest>
 #include <QUrl>
 #include <QUrlQuery>
+#include <QSet>
 #include <memory>
 using namespace Qt::Literals::StringLiterals;
 
 static constexpr auto API_BASE = "https://www.steamgriddb.com/api/v2";
-static const QString API_HOST = u"www.steamgriddb.com"_s;
-static const QString CDN_HOST = u"cdn.steamgriddb.com"_s;
-static const QString CDN2_HOST = u"cdn2.steamgriddb.com"_s;
+static const QSet<QString> ALLOWED_ASSET_HOSTS = {
+    u"www.steamgriddb.com"_s,
+    u"cdn.steamgriddb.com"_s,
+    u"cdn2.steamgriddb.com"_s,
+};
 
 bool SteamGrid::isAllowedAssetUrl(const QUrl &url) {
     if (url.scheme() != u"https"_s)
@@ -24,7 +27,7 @@ bool SteamGrid::isAllowedAssetUrl(const QUrl &url) {
     const int port = url.port(-1);
     if ((port != -1 && port != 443) || !url.userInfo().isEmpty())
         return false;
-    return url.host() == API_HOST || url.host() == CDN_HOST || url.host() == CDN2_HOST;
+    return ALLOWED_ASSET_HOSTS.contains(url.host());
 }
 
 QString SteamGrid::imageExtension(const QByteArray &data) {
@@ -53,6 +56,24 @@ static QString describeReplyError(QNetworkReply *reply) {
             detail = u" — %1"_s.arg(message);
     }
     return u"HTTP %1%2"_s.arg(status).arg(detail);
+}
+
+static bool readJsonArrayReply(QNetworkReply *reply, const QString &networkErrorPrefix,
+                               const QString &invalidResponseError, QJsonArray *data, QString *error) {
+    if (reply->error() != QNetworkReply::NoError) {
+        *error = u"%1: %2"_s.arg(networkErrorPrefix, describeReplyError(reply));
+        return false;
+    }
+
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject() || !doc.object()[u"data"_s].isArray()) {
+        *error = invalidResponseError;
+        return false;
+    }
+
+    *data = doc.object()[u"data"_s].toArray();
+    return true;
 }
 
 SteamGrid::SteamGrid(QObject *parent)
@@ -118,20 +139,12 @@ void SteamGrid::onSearchReply(QNetworkReply *reply, const QString &endpoint, con
                               const QString &suffix, ArtworkKind kind, const QString &gameName) {
     reply->deleteLater();
 
-    if (reply->error() != QNetworkReply::NoError) {
-        const QString err = u"Search failed: %1"_s.arg(describeReplyError(reply));
+    QJsonArray data;
+    QString err;
+    if (!readJsonArrayReply(reply, u"Search failed"_s, u"Search returned an invalid response."_s, &data, &err)) {
         emitError(gameId, kind, err);
         return;
     }
-
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !doc.isObject() || !doc.object()[u"data"_s].isArray()) {
-        const QString err = u"Search returned an invalid response."_s;
-        emitError(gameId, kind, err);
-        return;
-    }
-    const QJsonArray data = doc.object()[u"data"_s].toArray();
 
     if (data.isEmpty()) {
         const QString err = u"No games found for '%1'"_s.arg(gameName);
@@ -174,20 +187,13 @@ void SteamGrid::onAssetListReply(QNetworkReply *reply, const QUuid &gameId, cons
                                  const QString &gameName) {
     reply->deleteLater();
 
-    if (reply->error() != QNetworkReply::NoError) {
-        const QString err = u"Asset request failed: %1"_s.arg(describeReplyError(reply));
+    QJsonArray data;
+    QString err;
+    if (!readJsonArrayReply(reply, u"Asset request failed"_s, u"Asset request returned an invalid response."_s, &data,
+                            &err)) {
         emitError(gameId, kind, err);
         return;
     }
-
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !doc.isObject() || !doc.object()[u"data"_s].isArray()) {
-        const QString err = u"Asset request returned an invalid response."_s;
-        emitError(gameId, kind, err);
-        return;
-    }
-    const QJsonArray data = doc.object()[u"data"_s].toArray();
 
     if (data.isEmpty()) {
         const QString err = u"No %1 images found for '%2'"_s.arg(suffix, gameName);

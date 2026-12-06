@@ -85,6 +85,7 @@ private:
     void connectSteamGrid();
     QString apiKeyForRequest(const QString &oneTimeApiKey) const;
     Game gameForId(const QString &gameId, QUuid *uuid) const;
+    bool resolveLaunchProton(const QString &protonVersion, QString *resolvedPath, QString *error);
 
     GameLibrary m_games;
     ProtonManager m_proton;

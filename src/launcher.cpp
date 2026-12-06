@@ -227,11 +227,10 @@ bool Launcher::launchGame(const QString &gameId) {
         return false;
     }
 
-    reloadProtonBuilds();
-    const QString protonPath = m_proton.resolvePath(game.protonVersion);
-    if (!game.protonVersion.isEmpty() && protonPath.isEmpty()) {
-        Q_EMIT gameLaunchFailed(gameId,
-                                u"The selected Proton version is no longer available: %1"_s.arg(game.protonVersion));
+    QString protonPath;
+    QString protonError;
+    if (!resolveLaunchProton(game.protonVersion, &protonPath, &protonError)) {
+        Q_EMIT gameLaunchFailed(gameId, protonError);
         return false;
     }
 
@@ -273,6 +272,16 @@ Game Launcher::gameForId(const QString &gameId, QUuid *uuid) const {
 
 QString Launcher::apiKeyForRequest(const QString &oneTimeApiKey) const {
     return oneTimeApiKey.trimmed().isEmpty() ? SettingsStore::loadApiKey() : oneTimeApiKey.trimmed();
+}
+
+bool Launcher::resolveLaunchProton(const QString &protonVersion, QString *resolvedPath, QString *error) {
+    reloadProtonBuilds();
+    *resolvedPath = m_proton.resolvePath(protonVersion);
+    if (!protonVersion.isEmpty() && resolvedPath->isEmpty()) {
+        *error = u"The selected Proton version is no longer available: %1"_s.arg(protonVersion);
+        return false;
+    }
+    return true;
 }
 
 bool Launcher::keyringAvailable() const {
@@ -339,10 +348,10 @@ void Launcher::runInstaller(const QString &installerPath, const QString &prefixP
         return;
     }
 
-    reloadProtonBuilds();
-    const QString resolved = m_proton.resolvePath(protonVersion);
-    if (!protonVersion.isEmpty() && resolved.isEmpty()) {
-        Q_EMIT installerFinished(false, u"The selected Proton version is no longer available: %1"_s.arg(protonVersion));
+    QString resolved;
+    QString protonError;
+    if (!resolveLaunchProton(protonVersion, &resolved, &protonError)) {
+        Q_EMIT installerFinished(false, protonError);
         return;
     }
 
@@ -377,11 +386,10 @@ void Launcher::runExeInPrefix(const QString &gameId, const QString &exePath) {
         return;
     }
 
-    reloadProtonBuilds();
-    const QString protonPath = m_proton.resolvePath(game.protonVersion);
-    if (!game.protonVersion.isEmpty() && protonPath.isEmpty()) {
-        Q_EMIT runExeInPrefixFinished(
-            false, u"The selected Proton version is no longer available: %1"_s.arg(game.protonVersion));
+    QString protonPath;
+    QString protonError;
+    if (!resolveLaunchProton(game.protonVersion, &protonPath, &protonError)) {
+        Q_EMIT runExeInPrefixFinished(false, protonError);
         return;
     }
 

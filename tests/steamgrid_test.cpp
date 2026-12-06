@@ -101,6 +101,7 @@ class SteamGridTest : public QObject {
 private Q_SLOTS:
     void initTestCase();
     void cleanupTestCase();
+    void init();
     void validatesAssetUrls_data();
     void validatesAssetUrls();
     void detectsImageFormats();
@@ -120,6 +121,11 @@ void SteamGridTest::initTestCase() {
 
 void SteamGridTest::cleanupTestCase() {
     QDir(assetDirectory()).removeRecursively();
+}
+
+void SteamGridTest::init() {
+    QDir(assetDirectory()).removeRecursively();
+    QVERIFY(QDir().mkpath(assetDirectory()));
 }
 
 void SteamGridTest::validatesAssetUrls_data() {

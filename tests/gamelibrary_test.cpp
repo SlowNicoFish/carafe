@@ -42,6 +42,14 @@ bool writeScript(const QString &path, const QByteArray &body) {
     return file.setPermissions(file.permissions() | QFileDevice::ExeOwner);
 }
 
+bool requiresUnixShellFixture() {
+#ifdef Q_OS_UNIX
+    return QFileInfo(u"/bin/sh"_s).isExecutable();
+#else
+    return false;
+#endif
+}
+
 } // namespace
 
 class GameLibraryTest : public QObject {
@@ -76,6 +84,9 @@ void GameLibraryTest::init() {
 }
 
 void GameLibraryTest::usesManagedPrefixRoot() {
+    QTemporaryDir home;
+    QVERIFY(home.isValid());
+    EnvGuard homeEnv("HOME", home.path());
     const QString root = QDir::homePath() + u"/Carafe/prefixes"_s;
     QVERIFY(QDir().mkpath(root + u"/my_game"_s));
 
@@ -188,6 +199,9 @@ void GameLibraryTest::rejectsIconDirectoryCreationFailure() {
 }
 
 void GameLibraryTest::preservesIconAndCleansStaleFilesOnFailure() {
+    if (!requiresUnixShellFixture())
+        QSKIP("Requires /bin/sh");
+
     QTemporaryDir executableDirectory;
     QTemporaryDir toolDirectory;
     QVERIFY(executableDirectory.isValid());
@@ -224,6 +238,9 @@ void GameLibraryTest::preservesIconAndCleansStaleFilesOnFailure() {
 }
 
 void GameLibraryTest::extractsAndPromotesIconOnSuccess() {
+    if (!requiresUnixShellFixture())
+        QSKIP("Requires /bin/sh");
+
     QTemporaryDir executableDirectory;
     QTemporaryDir toolDirectory;
     QVERIFY(executableDirectory.isValid());

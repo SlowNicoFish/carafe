@@ -15,12 +15,15 @@ private Q_SLOTS:
     void ignoresDirectoriesWithoutProtonBinary();
 };
 
-static void makeBuild(const QString &root, const QString &name) {
+static bool makeBuild(const QString &root, const QString &name) {
     const QString path = root + u"/"_s + name;
-    QVERIFY(QDir().mkpath(path));
+    if (!QDir().mkpath(path))
+        return false;
     QFile proton(path + u"/proton"_s);
-    QVERIFY(proton.open(QIODevice::WriteOnly));
+    if (!proton.open(QIODevice::WriteOnly))
+        return false;
     proton.close();
+    return true;
 }
 
 void ProtonTest::discoversBuildsAndDeduplicatesSymlinks() {
@@ -29,9 +32,9 @@ void ProtonTest::discoversBuildsAndDeduplicatesSymlinks() {
     QVERIFY(first.isValid());
     QVERIFY(second.isValid());
 
-    makeBuild(first.path(), u"GE-Proton9"_s);
-    makeBuild(first.path(), u"Proton-Experimental"_s);
-    makeBuild(second.path(), u"Alpha-Proton"_s);
+    QVERIFY(makeBuild(first.path(), u"GE-Proton9"_s));
+    QVERIFY(makeBuild(first.path(), u"Proton-Experimental"_s));
+    QVERIFY(makeBuild(second.path(), u"Alpha-Proton"_s));
     QFile::link(first.path() + u"/GE-Proton9"_s, second.path() + u"/GE-Proton9-link"_s);
 
     const QList<ProtonBuild> builds = ProtonDetector::discoverBuilds({first.path(), second.path()});

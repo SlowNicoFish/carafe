@@ -12,6 +12,9 @@ class SettingsTest : public QObject {
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase();
+    void cleanup();
+    void cleanupTestCase();
     void init();
     void malformedSettingsAreQuarantined();
     void nonObjectSettingsAreQuarantined();
@@ -24,6 +27,11 @@ private:
     QString settingsDirectory() const;
     QString settingsPath() const;
     QStringList quarantinedFiles() const;
+    bool removeTestApiKey();
+    bool restoreApiKey();
+
+    bool m_hadApiKey = false;
+    QString m_previousApiKey;
 };
 
 QString SettingsTest::settingsDirectory() const {
@@ -38,10 +46,49 @@ QStringList SettingsTest::quarantinedFiles() const {
     return QDir(settingsDirectory()).entryList({u"settings.json.corrupt-*"_s}, QDir::Files);
 }
 
+void SettingsTest::initTestCase() {
+    QStandardPaths::setTestModeEnabled(true);
+    if (SettingsStore::keyringAvailable()) {
+        m_hadApiKey = SettingsStore::hasApiKey();
+        m_previousApiKey = SettingsStore::loadApiKey();
+    }
+}
+
+bool SettingsTest::removeTestApiKey() {
+    if (!SettingsStore::keyringAvailable())
+        return true;
+    SettingsStore store;
+    AppSettings settings;
+    settings.removeSteamgridApiKey = true;
+    return store.save(settings);
+}
+
+bool SettingsTest::restoreApiKey() {
+    if (!SettingsStore::keyringAvailable())
+        return true;
+
+    SettingsStore store;
+    AppSettings settings;
+    if (m_hadApiKey && !m_previousApiKey.isEmpty())
+        settings.steamgridApiKey = m_previousApiKey;
+    else
+        settings.removeSteamgridApiKey = true;
+    return store.save(settings);
+}
+
+void SettingsTest::cleanup() {
+    QVERIFY(restoreApiKey());
+}
+
+void SettingsTest::cleanupTestCase() {
+    QVERIFY(restoreApiKey());
+}
+
 void SettingsTest::init() {
     QStandardPaths::setTestModeEnabled(true);
     QDir(settingsDirectory()).removeRecursively();
     QVERIFY(QDir().mkpath(settingsDirectory()));
+    QVERIFY(removeTestApiKey());
 }
 
 void SettingsTest::malformedSettingsAreQuarantined() {
