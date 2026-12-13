@@ -23,6 +23,14 @@
   </branding>
   <launchable type="desktop-id">io.marlonn.carafe.desktop</launchable>
   <releases>
+  <release version="0.2.4" date="2026-12-14">
+    <description>
+      <p>Accept SteamGridDB&#x27;s current cdn2.steamgriddb.com image host.</p>
+      <p>Report unmanaged Wine prefix deletion correctly.</p>
+      <p>Avoid changing saved settings when a SteamGridDB API-key update fails.</p>
+    </description>
+  </release>
+
   <release version="0.2.3" date="2026-11-29">
     <description>
       <p>Prefer Qt&#x27;s XDG Desktop Portal platform theme for integrated file dialogs.</p>
