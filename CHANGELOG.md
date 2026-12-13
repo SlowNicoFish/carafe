@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - Accept SteamGridDB's current `cdn2.steamgriddb.com` image host.
+- Report unmanaged Wine prefix deletion correctly.
+- Avoid changing saved settings when a SteamGridDB API-key update fails.
 
 ## [0.2.3] - 2026-11-29
 
