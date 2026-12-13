@@ -187,13 +187,14 @@ bool GameLibrary::validateManagedPrefix(const QString &path, QString *canonicalP
         return false;
     }
 
-    const QString root = QFileInfo(managedPrefixRoot()).canonicalFilePath();
     const QString selected = selectedInfo.canonicalFilePath();
-    if (root.isEmpty() || selected.isEmpty()) {
+    if (selected.isEmpty()) {
         *error = u"The prefix path must exist and resolve to a real directory."_s;
         return false;
     }
 
+    const QString rootInfo = QFileInfo(managedPrefixRoot()).canonicalFilePath();
+    const QString root = rootInfo.isEmpty() ? QFileInfo(managedPrefixRoot()).absoluteFilePath() : rootInfo;
     const QString relative = QDir(root).relativeFilePath(selected);
     if (relative.isEmpty() || relative == u"."_s || relative == u".."_s || relative.startsWith(u"../"_s) ||
         QDir::isAbsolutePath(relative)) {

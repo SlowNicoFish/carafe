@@ -201,14 +201,14 @@ bool SettingsStore::save(const AppSettings &s) {
     const bool keyChangeRequested = !s.steamgridApiKey.isEmpty() || removingKey;
 #ifdef HAVE_KWALLET
     QString previousKey;
+    KWallet::Wallet *wallet = nullptr;
     if (keyChangeRequested) {
         if (!hasWallet())
             return false;
-        KWallet::Wallet *wallet = openWallet();
+        wallet = openWallet();
         if (!wallet)
             return false;
         previousKey = readKeyFromWallet(wallet);
-        delete wallet;
     }
 #else
     if (keyChangeRequested)
@@ -221,40 +221,38 @@ bool SettingsStore::save(const AppSettings &s) {
     obj[u"defaultWrapperCommand"_s] = s.defaultWrapperCommand;
     if (!m_unmigratedLegacyKey.isEmpty() && !removingKey)
         obj[u"steamgridApiKey"_s] = m_unmigratedLegacyKey;
-    if (!writeSettingsFile(obj))
-        return false;
 
 #ifdef HAVE_KWALLET
     if (keyChangeRequested) {
-        KWallet::Wallet *wallet = openWallet();
-        if (!wallet)
-            return false;
         const bool keySaved = writeKeyToWallet(wallet, s.removeSteamgridApiKey ? QString{} : s.steamgridApiKey);
-        if (!keySaved && !previousKey.isEmpty()) {
-            // Best effort: restore the previous secret if the wallet is still writable.
+        if (!keySaved) {
             writeKeyToWallet(wallet, previousKey);
-        }
-        if (!keySaved && removingKey && !m_unmigratedLegacyKey.isEmpty()) {
-            // The file copy was intentionally omitted above. Put it back if
-            // the removal failed so no copy of the key is lost.
-            QJsonObject restored = obj;
-            restored[u"steamgridApiKey"_s] = m_unmigratedLegacyKey;
-            if (!writeSettingsFile(restored))
-                qWarning() << "Could not restore the legacy SteamGridDB key after a failed removal.";
-        }
-        delete wallet;
-        previousKey.fill(QChar{});
-        if (!keySaved)
+            delete wallet;
             return false;
+        }
+    }
+#endif
 
+    if (!writeSettingsFile(obj)) {
+#ifdef HAVE_KWALLET
+        if (keyChangeRequested) {
+            writeKeyToWallet(wallet, previousKey);
+            delete wallet;
+        }
+#endif
+        return false;
+    }
+
+#ifdef HAVE_KWALLET
+    if (keyChangeRequested) {
         if (!m_unmigratedLegacyKey.isEmpty() && !removingKey) {
             QJsonObject cleaned = obj;
             cleaned.remove(u"steamgridApiKey"_s);
             if (!writeSettingsFile(cleaned))
                 qWarning() << "Could not remove the migrated SteamGridDB key from the settings file.";
-            // A later load will strip any stale file copy without overwriting
-            // the wallet key that was just written.
         }
+        delete wallet;
+        previousKey.fill(QChar{});
         m_unmigratedLegacyKey.clear();
     }
 #endif

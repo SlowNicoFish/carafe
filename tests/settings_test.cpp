@@ -20,6 +20,7 @@ private Q_SLOTS:
     void nonObjectSettingsAreQuarantined();
     void legacyApiKeyMigration();
     void savingApiKeyWithoutKeyringFailsGracefully();
+    void savingApiKeyWithoutKeyringDoesNotOverwriteSettings();
     void savingSettingsWithoutKeyChangeSucceeds();
     void unmigratedLegacyKeySurvivesSettingsSave();
 
@@ -177,6 +178,28 @@ void SettingsTest::savingApiKeyWithoutKeyringFailsGracefully() {
 
     QVERIFY(SettingsStore::loadApiKey().isEmpty());
     QVERIFY(!SettingsStore::hasApiKey());
+}
+
+void SettingsTest::savingApiKeyWithoutKeyringDoesNotOverwriteSettings() {
+    if (SettingsStore::keyringAvailable())
+        QSKIP("A wallet is available in this environment");
+
+    QJsonObject original;
+    original[u"defaultLaunchArgs"_s] = u"--original"_s;
+    QFile settings(settingsPath());
+    QVERIFY(settings.open(QIODevice::WriteOnly));
+    settings.write(QJsonDocument(original).toJson());
+    settings.close();
+
+    SettingsStore store;
+    AppSettings s;
+    s.defaultLaunchArgs = u"--changed"_s;
+    s.steamgridApiKey = u"secret-key"_s;
+    QVERIFY(!store.save(s));
+
+    QFile reloaded(settingsPath());
+    QVERIFY(reloaded.open(QIODevice::ReadOnly));
+    QCOMPARE(QJsonDocument::fromJson(reloaded.readAll()).object(), original);
 }
 
 void SettingsTest::savingSettingsWithoutKeyChangeSucceeds() {
