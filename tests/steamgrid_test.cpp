@@ -106,6 +106,7 @@ private Q_SLOTS:
     void validatesAssetUrls();
     void detectsImageFormats();
     void fetchesArtworkWithoutLeakingTheApiKey();
+    void fetchesIconWithGenericContentType();
     void rejectsUnsafeAssetUrlsFromApiResponse_data();
     void rejectsUnsafeAssetUrlsFromApiResponse();
     void rejectsNonImagePayloads();
@@ -177,6 +178,28 @@ void SteamGridTest::fetchesArtworkWithoutLeakingTheApiKey() {
     for (const QNetworkRequest &request : nam.requests)
         QCOMPARE(request.attribute(QNetworkRequest::RedirectPolicyAttribute).toInt(),
                  int(QNetworkRequest::SameOriginRedirectPolicy));
+
+    QCOMPARE(fetched.takeFirst().at(1).toString(), path);
+    QFile saved(path);
+    QVERIFY(saved.open(QIODevice::ReadOnly));
+    QCOMPARE(saved.readAll(), pngBytes());
+    saved.close();
+    QVERIFY(saved.remove());
+}
+
+void SteamGridTest::fetchesIconWithGenericContentType() {
+    FakeNetworkAccessManager nam;
+    nam.payloads = {searchResponse(), assetListResponse(u"https://cdn2.steamgriddb.com/icon.png"_s), pngBytes()};
+    nam.contentTypes = {u"application/json"_s, u"application/json"_s, u"application/octet-stream"_s};
+
+    SteamGrid grid(&nam);
+    const QUuid id = QUuid::createUuid();
+    QSignalSpy fetched(&grid, &SteamGrid::iconFetched);
+    const QString path = assetDirectory() + u"/%1_icon.png"_s.arg(id.toString(QUuid::WithoutBraces));
+    QFile::remove(path);
+
+    grid.fetchIcon(u"My Game"_s, id, u"secret-key"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(fetched.count(), 1, 3000);
 
     QCOMPARE(fetched.takeFirst().at(1).toString(), path);
     QFile saved(path);

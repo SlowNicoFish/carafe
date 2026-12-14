@@ -259,14 +259,14 @@ void SteamGrid::onImageReply(QNetworkReply *reply, const QUuid &gameId, const QS
     }
 
     const QString contentType = reply->header(QNetworkRequest::ContentTypeHeader).toString().toLower();
-    if (!contentType.contains(u"image/png"_s) && !contentType.contains(u"image/jpeg"_s) &&
+    const QString extension = imageExtension(data);
+    if (extension.isEmpty() && !contentType.contains(u"image/png"_s) && !contentType.contains(u"image/jpeg"_s) &&
         !contentType.contains(u"image/webp"_s)) {
         const QString err = u"Image response has an unexpected content type."_s;
         emitError(gameId, kind, err);
         return;
     }
 
-    const QString extension = imageExtension(data);
     if (extension.isEmpty()) {
         const QString err = u"Image response is not a supported image."_s;
         emitError(gameId, kind, err);
