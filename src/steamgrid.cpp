@@ -23,6 +23,7 @@ static const QSet<QString> ALLOWED_ASSET_HOSTS = {
     u"cdn2.steamgriddb.com"_s,
 };
 static constexpr int MAX_ASSET_CANDIDATES = 5;
+static constexpr int MIN_ICON_DIMENSION = 256;
 static constexpr int MAX_ASSET_RETRIES = 2;
 static constexpr int MAX_AUTOMATIC_RETRY_DELAY_MS = 30000;
 
@@ -294,18 +295,38 @@ void SteamGrid::onAssetListReply(QNetworkReply *reply, const QString &endpoint, 
         return;
     }
 
-    QStringList imageUrls;
+    QStringList sufficientResolutionUrls;
+    QStringList fallbackUrls;
     for (const QJsonValue &value : data) {
-        const QString imageUrl = value[u"url"_s].toString();
-        if (!imageUrl.isEmpty())
-            imageUrls.append(imageUrl);
-        if (imageUrls.size() == MAX_ASSET_CANDIDATES)
-            break;
+        if (!value.isObject())
+            continue;
+        const QJsonObject asset = value.toObject();
+        const QString imageUrl = asset.value(u"url"_s).toString();
+        if (imageUrl.isEmpty())
+            continue;
+
+        const int width = asset.value(u"width"_s).toInt();
+        const int height = asset.value(u"height"_s).toInt();
+        const bool sufficientResolution =
+            kind != ArtworkKind::Icon || (width >= MIN_ICON_DIMENSION && height >= MIN_ICON_DIMENSION);
+        (sufficientResolution ? sufficientResolutionUrls : fallbackUrls).append(imageUrl);
     }
-    if (imageUrls.isEmpty()) {
+    if (sufficientResolutionUrls.isEmpty() && fallbackUrls.isEmpty()) {
         const QString err = u"No usable %1 image URLs found for '%2'"_s.arg(suffix, gameName);
         emitError(gameId, kind, err);
         return;
+    }
+
+    QStringList imageUrls;
+    for (const QString &imageUrl : sufficientResolutionUrls) {
+        imageUrls.append(imageUrl);
+        if (imageUrls.size() == MAX_ASSET_CANDIDATES)
+            break;
+    }
+    for (const QString &imageUrl : fallbackUrls) {
+        if (imageUrls.size() == MAX_ASSET_CANDIDATES)
+            break;
+        imageUrls.append(imageUrl);
     }
     downloadAsset(imageUrls, 0, 0, {}, gameId, suffix, kind);
 }

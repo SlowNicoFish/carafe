@@ -132,6 +132,8 @@ private Q_SLOTS:
     void retriesTransientAssetFailure();
     void includesApiErrorsInNetworkFailure();
     void fetchesIconWithGenericContentType();
+    void prefersSufficientResolutionWithoutReordering();
+    void fallsBackWhenOnlySmallIconsAreAvailable();
     void fetchesIcoIcon();
     void rejectsUnsafeAssetUrlsFromApiResponse_data();
     void rejectsUnsafeAssetUrlsFromApiResponse();
@@ -342,6 +344,42 @@ void SteamGridTest::fetchesIconWithGenericContentType() {
     QCOMPARE(saved.readAll(), pngBytes());
     saved.close();
     QVERIFY(saved.remove());
+}
+
+void SteamGridTest::prefersSufficientResolutionWithoutReordering() {
+    const QByteArray assets = R"({"data":[
+        {"url":"https://cdn.steamgriddb.com/small.png","width":64,"height":64},
+        {"url":"https://cdn2.steamgriddb.com/usable.png","width":256,"height":256},
+        {"url":"https://cdn.steamgriddb.com/largest.png","width":512,"height":512}
+    ]})";
+    FakeNetworkAccessManager nam;
+    nam.payloads = {searchResponse(), assets, pngBytes()};
+    nam.contentTypes = {u"application/json"_s, u"application/json"_s, u"image/png"_s};
+    SteamGrid grid(&nam);
+    QSignalSpy fetched(&grid, &SteamGrid::iconFetched);
+
+    grid.fetchIcon(u"My Game"_s, QUuid::createUuid(), u"secret-key"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(fetched.count(), 1, 3000);
+
+    QCOMPARE(nam.requests.at(2).url().path(), u"/usable.png"_s);
+    QFile::remove(fetched.takeFirst().at(1).toString());
+}
+
+void SteamGridTest::fallsBackWhenOnlySmallIconsAreAvailable() {
+    const QByteArray assets = R"({"data":[
+        {"url":"https://cdn.steamgriddb.com/small.png","width":64,"height":64}
+    ]})";
+    FakeNetworkAccessManager nam;
+    nam.payloads = {searchResponse(), assets, pngBytes()};
+    nam.contentTypes = {u"application/json"_s, u"application/json"_s, u"image/png"_s};
+    SteamGrid grid(&nam);
+    QSignalSpy fetched(&grid, &SteamGrid::iconFetched);
+
+    grid.fetchIcon(u"My Game"_s, QUuid::createUuid(), u"secret-key"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(fetched.count(), 1, 3000);
+
+    QCOMPARE(nam.requests.at(2).url().path(), u"/small.png"_s);
+    QFile::remove(fetched.takeFirst().at(1).toString());
 }
 
 void SteamGridTest::fetchesIcoIcon() {
