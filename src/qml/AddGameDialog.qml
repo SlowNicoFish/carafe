@@ -13,6 +13,7 @@ Kirigami.Dialog {
     property var protonBuilds: []
     property var filePicker
     property bool prefixManuallyEdited: false
+    property bool _advancedOptionsExpanded: false
     property string _installerPrefixPath: ""
     property string _installedPrefixPath: ""
     property bool _fetchingArtwork: false
@@ -33,6 +34,7 @@ Kirigami.Dialog {
         exeField.text = "";
         prefixField.text = "";
         prefixManuallyEdited = false;
+        _advancedOptionsExpanded = false;
         _installerPrefixPath = "";
         _installedPrefixPath = "";
         _fetchingArtwork = false;
@@ -171,29 +173,6 @@ Kirigami.Dialog {
             }
 
             RowLayout {
-                Kirigami.FormData.label: "Wine prefix:"
-                spacing: Kirigami.Units.smallSpacing
-
-                QQC2.TextField {
-                    id: prefixField
-                    Layout.fillWidth: true
-                    placeholderText: "Auto-derived from game name"
-                    onTextEdited: dialog.prefixManuallyEdited = true
-                }
-                QQC2.Button {
-                    text: "Browse…"
-                    onClicked: {
-                        filePicker.chooseDirectory("Select Wine prefix directory", prefixField.text, path => {
-                            if (path.length > 0) {
-                                prefixField.text = path;
-                                dialog.prefixManuallyEdited = true;
-                            }
-                        });
-                    }
-                }
-            }
-
-            RowLayout {
                 Kirigami.FormData.label: "Installer:"
                 spacing: Kirigami.Units.smallSpacing
 
@@ -231,8 +210,39 @@ Kirigami.Dialog {
                 displayText: currentIndex < 0 ? "Choose Proton version" : currentText
             }
 
+            QQC2.Button {
+                text: dialog._advancedOptionsExpanded ? "Hide advanced options" : "Advanced options"
+                icon.name: dialog._advancedOptionsExpanded ? "arrow-down" : "arrow-right"
+                onClicked: dialog._advancedOptionsExpanded = !dialog._advancedOptionsExpanded
+            }
+
+            RowLayout {
+                visible: dialog._advancedOptionsExpanded
+                Kirigami.FormData.label: "Wine prefix:"
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC2.TextField {
+                    id: prefixField
+                    Layout.fillWidth: true
+                    placeholderText: "Auto-derived from game name"
+                    onTextEdited: dialog.prefixManuallyEdited = true
+                }
+                QQC2.Button {
+                    text: "Browse…"
+                    onClicked: {
+                        filePicker.chooseDirectory("Select Wine prefix directory", prefixField.text, path => {
+                            if (path.length > 0) {
+                                prefixField.text = path;
+                                dialog.prefixManuallyEdited = true;
+                            }
+                        });
+                    }
+                }
+            }
+
             QQC2.TextField {
                 id: wrapperField
+                visible: dialog._advancedOptionsExpanded
                 Kirigami.FormData.label: "Launch wrapper:"
                 placeholderText: "Optional, e.g. game-performance"
             }

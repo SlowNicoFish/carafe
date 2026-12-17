@@ -12,6 +12,7 @@ Kirigami.Dialog {
     property string gameId: ""
     property var protonBuilds: []
     property var filePicker
+    property bool _advancedOptionsExpanded: false
     property bool _fetchingArtwork: false
     property string _originalProtonVersion: ""
     property string _gridRequestId: ""
@@ -37,6 +38,7 @@ Kirigami.Dialog {
         _gridPath = game.gridPath ?? "";
         _iconPath = game.steamgridIconPath ?? "";
         _fetchingArtwork = false;
+        _advancedOptionsExpanded = false;
         _gridRequestId = "";
         _iconRequestId = "";
         _originalProtonVersion = game.protonVersion ?? "";
@@ -85,7 +87,21 @@ Kirigami.Dialog {
                 }
             }
 
+            QQC2.ComboBox {
+                id: protonCombo
+                Kirigami.FormData.label: "Proton version:"
+                model: dialog.protonBuilds
+                displayText: currentIndex < 0 ? "Choose Proton version" : currentText
+            }
+
+            QQC2.Button {
+                text: dialog._advancedOptionsExpanded ? "Hide advanced options" : "Advanced options"
+                icon.name: dialog._advancedOptionsExpanded ? "arrow-down" : "arrow-right"
+                onClicked: dialog._advancedOptionsExpanded = !dialog._advancedOptionsExpanded
+            }
+
             RowLayout {
+                visible: dialog._advancedOptionsExpanded
                 Kirigami.FormData.label: "Wine prefix:"
                 spacing: Kirigami.Units.smallSpacing
 
@@ -104,27 +120,23 @@ Kirigami.Dialog {
                 }
             }
 
-            QQC2.ComboBox {
-                id: protonCombo
-                Kirigami.FormData.label: "Proton version:"
-                model: dialog.protonBuilds
-                displayText: currentIndex < 0 ? "Choose Proton version" : currentText
-            }
-
             QQC2.TextField {
                 id: launchArgsField
+                visible: dialog._advancedOptionsExpanded
                 Kirigami.FormData.label: "Launch arguments:"
                 placeholderText: "Optional"
             }
 
             QQC2.TextField {
                 id: wrapperField
+                visible: dialog._advancedOptionsExpanded
                 Kirigami.FormData.label: "Launch wrapper:"
                 placeholderText: "Optional, e.g. game-performance"
             }
 
             QQC2.TextField {
                 id: umuField
+                visible: dialog._advancedOptionsExpanded
                 Kirigami.FormData.label: "UMU game ID:"
                 placeholderText: "Optional"
             }

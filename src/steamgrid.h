@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QString>
+#include <QStringList>
 #include <QNetworkAccessManager>
 #include <QUrl>
 #include <QUuid>
@@ -43,12 +44,17 @@ private:
     void onSearchReply(QNetworkReply *reply, const QString &endpoint, const QUuid &gameId, const QString &apiKey,
                        const QString &suffix, ArtworkKind kind, const QString &gameName);
     void fetchAssetList(const QString &endpoint, int steamId, const QUuid &gameId, const QString &apiKey,
-                        const QString &suffix, ArtworkKind kind, const QString &gameName);
-    void onAssetListReply(QNetworkReply *reply, const QUuid &gameId, const QString &suffix, ArtworkKind kind,
-                          const QString &gameName);
-    void downloadAsset(const QString &imageUrl, const QUuid &gameId, const QString &suffix, ArtworkKind kind);
-    void onImageReply(QNetworkReply *reply, const QUuid &gameId, const QString &suffix, ArtworkKind kind,
-                      const QByteArray &data);
+                        const QString &suffix, ArtworkKind kind, const QString &gameName, bool filterGridSize);
+    void onAssetListReply(QNetworkReply *reply, const QString &endpoint, int steamId, const QUuid &gameId,
+                          const QString &apiKey, const QString &suffix, ArtworkKind kind, const QString &gameName,
+                          bool filterGridSize);
+    void downloadAsset(const QStringList &imageUrls, int assetIndex, int retryCount, const QString &lastError,
+                       const QUuid &gameId, const QString &suffix, ArtworkKind kind);
+    void onImageReply(QNetworkReply *reply, const QStringList &imageUrls, int assetIndex, int retryCount,
+                      const QUuid &gameId, const QString &suffix, ArtworkKind kind, const QByteArray &data);
+    void tryNextAsset(QNetworkReply *reply, const QStringList &imageUrls, int assetIndex, int retryCount,
+                      const QUuid &gameId, const QString &suffix, ArtworkKind kind, const QString &error,
+                      bool retryable);
     void emitError(const QUuid &gameId, ArtworkKind kind, const QString &error);
     void emitFetched(const QUuid &gameId, ArtworkKind kind, const QString &path);
 

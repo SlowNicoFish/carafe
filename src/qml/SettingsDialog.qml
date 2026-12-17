@@ -47,9 +47,15 @@ Kirigami.Dialog {
     ]
 
     Kirigami.FormLayout {
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            type: Kirigami.MessageType.Information
+            text: "Defaults are applied when adding a game. Existing games keep their saved settings; edit a game to change them."
+        }
+
         QQC2.ComboBox {
             id: defaultProtonCombo
-            Kirigami.FormData.label: "Default Proton version:"
+            Kirigami.FormData.label: "Proton version for new games:"
             model: Backend.protonBuilds
             displayText: currentIndex < 0 ? "None" : currentText
         }
@@ -84,13 +90,13 @@ Kirigami.Dialog {
 
         QQC2.TextField {
             id: defaultArgsField
-            Kirigami.FormData.label: "Default launch arguments:"
+            Kirigami.FormData.label: "Launch arguments for new games:"
             placeholderText: "Optional"
         }
 
         QQC2.TextField {
             id: defaultWrapperField
-            Kirigami.FormData.label: "Default launch wrapper:"
+            Kirigami.FormData.label: "Launch wrapper for new games:"
             placeholderText: "Optional, e.g. game-performance"
         }
     }
